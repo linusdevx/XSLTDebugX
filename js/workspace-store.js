@@ -509,7 +509,6 @@
       const record = await requestToPromise(store.get(requireString(id, 'Session ID')));
       if (!record) { await done; return null; }
       record.lastOpenedAt = nowIso();
-      record.revision += 1;
       store.put(record);
       await done;
       this._notify('session-opened', record.id);
