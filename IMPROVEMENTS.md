@@ -12,6 +12,32 @@ This file is the handoff for future implementation work. The local-first workspa
 - Update this file when an item is completed, deferred, or materially changed.
 - **Do NOT invest further effort in screen-reader / ARIA accessibility work** — this has diminishing returns for this developer tool's audience. Focus on bugs, consistency, and performance.
 
+## dev cycle — December 2026 (merged to main)
+
+### E2E regression fixes (6 test-covered bugs)
+
+- ✅ **runtime-profile persistence in XPath mode** (`js/runtime-profile.js`) — runtime profile change while in XPath mode was not persisted; `saveQuickDrafts` failure was silently swallowed. Fixed and covered by `runtime-profile.spec.js`.
+- ✅ **session-controller flush-before-restore** (`js/session-controller.js`) — pending save was not flushed before restoring a session, risking data loss on fast session switches. Fixed and covered by `session-management.spec.js`.
+- ✅ **explorer session-switch error propagation** (`js/explorer.js`) — errors during session activation were silently swallowed rather than surfaced to the in-app console. Fixed and covered by `workspace-explorer.spec.js`.
+- ✅ **pane-layout width measurement** (`js/pane-layout.js`) — width was measured before layout was applied, causing incorrect initial pane ratios. Fixed and covered by layout spec.
+- ✅ **workspace-store revision not bumped on open** (`js/workspace-store.js`) — opening a session did not bump the revision counter, causing stale-revision false positives on concurrent tab writes. Fixed and covered by workspace-store spec.
+- ✅ **null guards across 17 JS modules** (commit `df63548`) — logic bugs and missing null/undefined guards identified by static analysis (`bug_scan.py`) and fixed across the application.
+
+### Dependency bumps
+
+- Playwright 1.66.1 (dev dependency; CI and E2E suite updated)
+- Vite 8.4.6 (build toolchain)
+- fflate 0.8.4 (compression utility)
+- GitHub Actions minor/patch group updates (5 actions bumped)
+
+### Tooling
+
+- `bug_scan.py` added as a static analysis utility for detecting common JS patterns (silent catches, missing null guards, spurious scheduleSave calls).
+
+### Test suite
+
+- 178 E2E tests passing (up from 112 before this cycle) across 14 Playwright spec files.
+
 ## Priority 1 — existing product and workflow refinement ✅ Done
 
 - ✅ Audit the complete XSLT, XPath, SAP CPI, and Standard XSLT workflows for unclear or redundant steps.

@@ -443,8 +443,8 @@ applyTo:
 ### Runtime Profile
 - **setRuntimeProfile(profile)** → switch `'cpi'` / `'standard'` (`runtime-profile.js`)
 - **isCpiRuntimeProfile()** → boolean check (`runtime-profile.js`)
-- `cpi` — shows headers/properties panels, CPI extension functions, CPI examples
-- `standard` — hides CPI panels; clean XSLT-only workflow
+- `standard` — default general XSLT profile; hides CPI-specific panels for a clean XSLT workflow
+- `cpi` — specialist profile; shows headers/properties panels, enables CPI extension functions and CPI examples
 - Persisted per session; Settings modal `#settingsRuntimeProfile` select
 
 ---
@@ -455,9 +455,9 @@ applyTo:
 1. User loads XML + XSLT (manual entry, file upload, or example)
 2. Press **Run XSLT** button or `Ctrl+Enter`
 3. `preflight()` validates XML and XSLT well-formedness
-4. If CPI namespace detected (`xmlns:cpi`), `rewriteCPICalls()` rewrites to `js:`
-5. `ensureJsExcluded()` adds `exclude-result-prefixes="js"`
-6. `buildParamsXPath()` injects `$exchange` + headers/properties as params
+4. If CPI runtime profile active and CPI namespace detected (`xmlns:cpi`), `rewriteCPICalls()` rewrites to `js:`; `hasCPI` flag is set
+5. If `hasCPI` is true, `ensureJsExcluded()` adds `exclude-result-prefixes="js"` (skipped for non-CPI transforms)
+6. If CPI runtime profile active, `buildParamsXPath()` injects `$exchange` + headers/properties as params (skipped in standard profile)
 7. Saxon-JS runs `SaxonJS.transform()`
 8. Output language detected (XML/JSON/plain text)
 9. Output pretty-printed if XML or JSON

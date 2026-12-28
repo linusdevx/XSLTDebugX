@@ -1,8 +1,8 @@
-# XSLTDebugX — SAP Cloud Integration XSLT IDE
+# XSLTDebugX — General-Purpose XSLT 3.0 IDE and Debugger
 
 ![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white) ![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) [![No Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)](SECURITY.md)
 
-> A local-first XSLT 3.0 IDE and XPath evaluator for SAP Cloud Integration (CPI) and standard XSLT workflows. Test mappings, organize reusable cases, and debug runtime data entirely in your browser.
+> A local-first XSLT 3.0 IDE and XPath 3.1 evaluator for XSLT developers. Write, run, and iterate on stylesheets entirely in the browser — with built-in SAP Cloud Integration (CPI) runtime simulation as a specialist capability.
 
 **[🚀 Try it now: xsltdebugx.pages.dev](https://xsltdebugx.pages.dev)**
 
@@ -20,9 +20,11 @@
 
 ## Why This Exists
 
-SAP CPI's built-in mapping editor lacks live validation, an integrated debugger, and instant feedback on XSLT transformations. Testing iFlow XSLT requires simulating the runtime with correct headers and properties — a manual, error-prone process.
+Working with XSLT transformations — whether for general XML processing or inside SAP CPI iFlows — typically means slow feedback loops: edit, deploy, check output, repeat. There is no browser-based environment where you can open an XSLT stylesheet, supply XML input, and see the result immediately with XPath 3.1, `xsl:message` tracing, and a live console.
 
-XSLTDebugX runs entirely in the browser with full CPI runtime simulation. Nothing to install. Open the page, paste your XML and XSLT, press **Ctrl+Enter**, and see the output — with headers, properties, and `xsl:message` traces in a live console. Instant feedback before deploying to CPI.
+XSLTDebugX fills that gap. It runs entirely in the browser with no server, no install, and no account. Open the page, paste your XML and XSLT, press **Ctrl+Enter**, and see the output instantly — with a live console capturing `xsl:message` output with timestamps.
+
+For SAP CPI developers, XSLTDebugX goes further: it simulates the CPI runtime with headers, properties, `cpi:setHeader`/`cpi:setProperty` extension functions, and the `$exchange` auto-injection — so you can test iFlow XSLT mapping steps before deploying to CPI.
 
 ---
 

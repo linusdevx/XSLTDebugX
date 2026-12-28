@@ -94,7 +94,7 @@ dist/
 
 | Module | Responsibility | Key Functions |
 |--------|-----------------|----------------|
-| **workspace-store.js** | IndexedDB adapter — sessions, folders, drafts, settings, trash, backup ZIP | `init()`, `createSession()`, `updateSession()`, `listSessions()`, `putDraft()`, `getDraft()`, `getSetting()`, `setSetting()`, `getStorageStatus()` |
+| **workspace-store.js** | IndexedDB adapter — sessions, folders, drafts, settings, trash, backup ZIP | `init()`, `createSession()`, `updateSession()`, `listSessions()`, `markSessionOpened()`, `putDraft()`, `getDraft()`, `getSetting()`, `setSetting()`, `getStorageStatus()` |
 | **state.js** | Global state, shared utilities, console, save scheduling, session reset | `clog()`, `scheduleSave()`, `setStatus()`, `logError()`, `guardReady()`, `_withSuppress()` |
 | **mode-manager.js** | Centralized mode management (XSLT vs XPath) | `setMode()`, `isXpath`, `isXslt`, `currentModel` |
 | **runtime-profile.js** | Runtime profile state (`cpi` / `standard`), syncs to Settings modal | `setRuntimeProfile()`, `isCpiRuntimeProfile()` |
@@ -746,6 +746,8 @@ void this.store.setSetting('key', value).catch(() => {});
 
 Silent `.catch(() => {})` is acceptable only for fire-and-forget UI preferences (theme, console height) that can safely fall back to defaults.
 
+**`markSessionOpened` is read-only**: it updates only `lastOpenedAt`, not `revision`. Do not use it to signal session content changes. It is called once during `openExplorerSession` to record the open timestamp.
+
 ### 7. What IS and ISN'T Persisted via `serializeDrafts()`
 
 `serializeDrafts()` (in `session-controller.js`) saves: `xmlModelXslt`/`xmlModelXpath`, `eds.xslt`, XPath expression, headers/properties, runtimeProfile.
@@ -757,6 +759,8 @@ Silent `.catch(() => {})` is acceptable only for fire-and-forget UI preferences 
 - Pane splitter positions (persisted separately to IndexedDB by `pane-layout.js`)
 
 **Implication**: Do not call `scheduleSave()` from code that only changes CSS-only layout state (column collapse, view mode). This is the source of many past spurious save cycles.
+
+**XPath-mode save routing**: When `modeManager.isXpath` is `true`, changes to `runtimeProfile` must flush the XSLT draft via `sessionController.saveQuickDrafts({ types: ['xslt'] })` rather than `scheduleSave()`. `scheduleSave()` in XPath mode targets the XPath draft and would silently lose the profile change from the XSLT draft.
 
 ### 8. Share URL Limit
 

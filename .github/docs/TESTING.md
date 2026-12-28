@@ -4,7 +4,7 @@
 
 XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the complete user workflows without mocking any backend systems.
 
-**Status**: ✅ Tests passing (smoke + 13 workflow specs)
+**Status**: ✅ 178 tests passing (Playwright 1.66.1, smoke + 14 workflow specs)
 
 ---
 
@@ -403,7 +403,7 @@ It runs on push and pull request to `dev` and `main`, and:
 - Uses **Node.js 24** with `npm ci`
 - Runs `npm run build` to produce `dist/`
 - Verifies the built bundle (asserts no raw `js/` script tags remain in `dist/index.html`)
-- Installs Chromium via `npx playwright install chromium` (+ `install-deps`)
+- Installs Chromium via `npx playwright install chromium` (+ `install-deps`) — Playwright 1.66.1
 - Runs the suite against the production build with:
   ```bash
   TEST_SERVER=dist npx playwright test --workers=4
@@ -474,7 +474,7 @@ Edit `tests/fixtures/sample-data.js` to add new examples.
 
 ## Current Status
 
-✅ Tests passing (across 14 spec files)
+✅ 178 tests passing (across 14 spec files, Playwright 1.66.1)
 - Smoke tests: 4/4
 - Mode switching: 13/13
 - Session management: 8/8
@@ -490,4 +490,4 @@ Edit `tests/fixtures/sample-data.js` to add new examples.
 - Safe Ingress: 5/5
 - Accessibility: 3/3
 
-Last updated: November 2026
+Last updated: December 2026

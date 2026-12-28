@@ -1,5 +1,5 @@
 ---
-description: "CPI simulation rewriting, Saxon-JS transform execution, namespace handling, param injection, error line mapping. Use when modifying transform.js, debugging CPI simulation, fixing namespace issues, updating interceptors."
+description: "Saxon-JS XSLT transform execution, CPI runtime simulation and namespace rewriting, param injection, error line mapping. Use when modifying transform.js, debugging CPI simulation, fixing namespace issues, updating interceptors."
 applyTo: "js/transform.js"
 ---
 
@@ -7,7 +7,7 @@ applyTo: "js/transform.js"
 
 ## Purpose
 
-Orchestrates XSLT transformation execution with SAP CPI runtime simulation:
+Orchestrates XSLT transformation execution. When the CPI runtime profile is active, also handles SAP CPI runtime simulation:
 - Rewrites `cpi:` extension calls → `js:` namespace interceptors
 - Injects headers/properties as `xsl:param` values
 - Captures `cpi:setHeader` / `cpi:setProperty` output
@@ -42,7 +42,7 @@ Rewrites XSLT to use Saxon-JS JavaScript extension functions.
 
 ### 2. ensureJsExcluded(xslt)
 
-Prevents `js:` namespace from leaking into output. **Status: actively called** by `runTransform()` immediately after `rewriteCPICalls()` (transform.js ~L529, unconditionally — runs even when CPI rewriting did nothing, in case the user authored their own `xmlns:js`). This is the step that actually adds `js` to `exclude-result-prefixes`; `rewriteCPICalls` only strips `cpi`.
+Prevents `js:` namespace from leaking into output. **Status: actively called** by `runTransform()` immediately after `rewriteCPICalls()`, **but only when `hasCPI` is true** — i.e. only when CPI rewriting actually introduced a `xmlns:js` namespace. When `hasCPI` is false (non-CPI transform or standard runtime profile), `ensureJsExcluded` is not called, so a user's own pre-existing `xmlns:js` declaration is left untouched. This is the step that actually adds `js` to `exclude-result-prefixes`; `rewriteCPICalls` only strips `cpi`.
 
 **Rule:** `exclude-result-prefixes` must include `js` to mirror CPI runtime
 
@@ -71,7 +71,7 @@ Constructs Saxon-JS `stylesheet-params` map from Headers/Properties panels.
 - Invalid names skipped with console warning
 - Values escaped: single quotes doubled (`'` → `''`)
 
-**Always inject:** a dummy `exchange` stylesheet-param (`QName('','exchange'): 'exchange'`) so stylesheets that declare an `<xsl:param name="exchange"/>` don't error. All other params come solely from `kvData.headers` ++ `kvData.properties` (properties win on name collision; a warning is logged).
+**Always inject:** a dummy `exchange` stylesheet-param (`QName('','exchange'): 'exchange'`) so stylesheets that declare an `<xsl:param name="exchange"/>` don't error. The `exchange` entry is pre-seeded at index 0 in a `seen` map so a user-defined header or property named `exchange` replaces the dummy in-place rather than producing a duplicate map key (Saxon map literals require unique keys; a duplicate would cause a runtime error). All other params come from `kvData.headers` followed by `kvData.properties` — names are trimmed (`r.name.trim()`) before comparison; properties win on name collision (last-write-wins), and a warning is logged only when the duplicate is a user-vs-user conflict, not when the user overrides the dummy `exchange`.
 
 **Note:** Do not confuse this `exchange` stylesheet-param with the `_exchange` argument passed to JS interceptors (see "JavaScript Interceptors" below). They are unrelated — `_exchange` is the implicit first argument Saxon-JS passes to every `js:` extension function call site, not a param injected here.
 
