@@ -5,6 +5,17 @@ import { createHash } from 'crypto';
 import { execSync } from 'child_process';
 import { buildSync } from 'esbuild';
 
+// Read the canonical product version from package.json so JSON-LD softwareVersion
+// is always in sync without manual edits.
+function resolveProductVersion() {
+  try {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+    return pkg.version || '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+}
+
 // Last-modified date for SEO (JSON-LD dateModified, sitemap <lastmod>).
 // Prefer the last git commit date so rebuilds from older commits don't lie;
 // fall back to wall-clock today when git is unavailable (e.g. tarball builds).
@@ -170,6 +181,9 @@ export default defineConfig({
         html = html.replace('</body>', `  <script src="${jsFilename}"></script>\n</body>`);
         // Refresh JSON-LD dateModified — keeps SEO signals current without manual edits
         html = html.replace(/"dateModified":\s*"[^"]*"/, `"dateModified": "${lastModified}"`);
+        // Synchronise JSON-LD softwareVersion with package.json version
+        const productVersion = resolveProductVersion();
+        html = html.replace(/"softwareVersion":\s*"[^"]*"/, `"softwareVersion": "${productVersion}"`);
         // Inject build-info chip ("YYYY-MM-DD (shortSHA)") replacing the __BUILD_INFO__
         // placeholder. Also flip data-placeholder="true" to "false" so the runtime
         // local-dev fallback (in the inline DOMContentLoaded script) leaves it alone.

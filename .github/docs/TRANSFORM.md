@@ -352,7 +352,7 @@ const errors2 = await editor.getErrors();
 ```xslt
 <xsl:message>Transform started</xsl:message>
 ```
-→ Captured by patched `console.log()` → Appears in **Console Panel** with type `'info'`
+→ Captured by patched `console.log()` → Appears in **Console Panel** with type `'warn'` (prefixed with `xsl:message → `)
 
 **In XPath Mode:**
 ```xslt
@@ -366,7 +366,7 @@ const errors2 = await editor.getErrors();
 
 | Feature | XSLT Mode | XPath Mode |
 |---------|-----------|------------|
-| **`<xsl:message>`** | ✅ Captured to console | N/A (no XSLT template) |
+| **`<xsl:message>`** | ✅ Captured to console (type: `warn`) | N/A (no XSLT template) |
 | **`console.log()` patching** | Active (all transform runs) | N/A (no transform runs) |
 | **Output Messages** | From XSLT, debugged in console | XPath expression results only |
 | **Sidebar Console** | Populated after transform | Empty (message history auto-clears on mode switch) |

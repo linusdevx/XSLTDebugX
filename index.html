@@ -1,12 +1,12 @@
-<!-- XSLTDebugX v1.0 — Online XSLT 3.0 Debugger & IDE for SAP Cloud Integration -->
+<!-- XSLTDebugX v1.0 — Free Online XSLT 3.0 IDE & XPath 3.1 Tester for SAP Cloud Integration -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XSLTDebugX — Online XSLT 3.0 Debugger & IDE for SAP Cloud Integration</title>
-  <meta name="description" content="Free online XSLT 3.0 debugger and XPath 3.1 IDE for SAP Cloud Integration (CPI). Debug and test XSLT transformations with headers, properties, and extension functions — no deployment needed.">
-  <meta name="keywords" content="XSLT debugger, XPath tester, SAP CPI, SAP Cloud Integration, XSLT 3.0, XPath 3.1, online XSLT IDE, XSLT transformation online, SAP integration developer tools, XSLT 3.0 playground, XPath evaluator, online XML editor">
+  <title>XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester</title>
+  <meta name="description" content="Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.">
+  <meta name="keywords" content="SAP CPI XSLT tester, SAP CPI XSLT debugger, SAP Cloud Integration XSLT, SAP Integration Suite XSLT, CPI XSLT mapping, cloud integration XSLT, SAP CPI XPath testing, XSLT 3.0 IDE, XPath 3.1 tester, online XSLT editor, XSLT transformation online, XPath evaluator online, browser-based XSLT editor, Saxon-JS, online XML editor, XSLT development tool">
   <meta name="author" content="XSLTDebugX">
   <meta name="google-site-verification" content="2FIJQa0iXMS64h8tWPm5lUdskRuBHUzKXt8RxuyUlis">
   <meta name="robots" content="index, follow">
@@ -19,8 +19,8 @@
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="XSLTDebugX — Free Online XSLT 3.0 Debugger for SAP Cloud Integration">
-  <meta property="og:description" content="Free online XSLT 3.0 debugger and XPath 3.1 tester. Debug Cloud Integration transformations locally with headers, properties, and extension functions — no deployment needed.">
+  <meta property="og:title" content="XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester">
+  <meta property="og:description" content="Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.">
   <meta property="og:url" content="https://xsltdebugx.pages.dev/">
   <meta property="og:site_name" content="XSLTDebugX">
   <meta property="og:locale" content="en_US">
@@ -28,15 +28,15 @@
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, and console output">
+  <meta property="og:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, XPath tester, and console output">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="XSLTDebugX — Free Online XSLT 3.0 Debugger for SAP Cloud Integration">
-  <meta name="twitter:description" content="Free online XSLT 3.0 debugger and XPath 3.1 tester. Debug Cloud Integration transformations locally — no deployment needed.">
+  <meta name="twitter:title" content="XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration">
+  <meta name="twitter:description" content="Free XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings, XPath 3.1 expressions, and XML transformations online — no installation needed.">
   <meta name="twitter:domain" content="xsltdebugx.pages.dev">
   <meta name="twitter:image" content="https://xsltdebugx.pages.dev/og-image.png">
-  <meta name="twitter:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, and console output">
+  <meta name="twitter:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, XPath tester, and console output">
 
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -68,16 +68,16 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "XSLTDebugX — Online XSLT Debugger",
+    "name": "XSLTDebugX",
     "alternateName": ["XSLT Debug X", "XSLTDebugX"],
     "url": "https://xsltdebugx.pages.dev/",
-    "description": "Free online XSLT 3.0 debugger and XPath 3.1 IDE for SAP Cloud Integration (CPI). Debug and test XSLT transformations with headers, properties, and extension functions — no deployment needed.",
+    "description": "Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.",
     "applicationCategory": "DeveloperApplication",
     "applicationSubCategory": "IDE",
     "operatingSystem": "Any (modern browser)",
     "browserRequirements": "Requires a modern browser with ES2020 and WebAssembly support (Chrome, Firefox, Safari, Edge).",
     "softwareRequirements": "Saxon-JS 2 (bundled), Monaco Editor (bundled). No installation required.",
-    "softwareVersion": "1.0",
+    "softwareVersion": "1.0.0",
     "datePublished": "2026-03-04",
     "dateModified": "2026-11-12",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -87,18 +87,17 @@
       "url": "https://www.linkedin.com/in/sunilph/"
     },
     "featureList": [
-      "XSLT 3.0 transformation engine (Saxon-JS 2)",
+      "XSLT 3.0 transformation engine powered by Saxon-JS 2",
       "XPath 3.1 expression evaluator and tester",
-      "Online XSLT debugger — no installation needed",
-      "SAP Cloud Integration header and property simulation",
-      "SAP Cloud Integration extension function support",
+      "Monaco Editor with XML/XSLT syntax highlighting and real-time validation",
       "61 built-in examples across 6 categories",
-      "Monaco Editor with XML/XSLT syntax highlighting",
-      "Real-time XML validation and error detection",
+      "Workspace Explorer — save, organise, and search named XSLT and XPath sessions",
+      "Share transformations via URL — no account needed",
+      "SAP Cloud Integration header and property simulation",
+      "SAP Cloud Integration extension function support (cpi:setHeader, cpi:setProperty)",
       "Dark and light theme",
-      "Share transformations via URL",
-      "XSLT testing without deploying to SAP Integration Suite",
-      "No server — runs entirely in-browser"
+      "No installation — runs entirely in-browser",
+      "Export and import workspace backups"
     ],
     "screenshot": {
       "@type": "ImageObject",
@@ -107,7 +106,7 @@
       "height": 800,
       "caption": "XSLTDebugX IDE — XML input, XSLT stylesheet, and transformation output panels with debug console"
     },
-    "keywords": "XSLT debugger, XSLT IDE online, XPath tester, SAP CPI XSLT, SAP Cloud Integration, XSLT 3.0, XPath 3.1, online XSLT editor, XSLT testing tool, XML editor, Saxon-JS, XSLT playground",
+    "keywords": "SAP CPI XSLT tester, SAP CPI XSLT debugger, SAP Cloud Integration XSLT, SAP Integration Suite XSLT, CPI XSLT mapping, XSLT 3.0 IDE, XPath 3.1 tester, online XSLT editor, XML transformation online, browser-based XSLT editor, XPath evaluator online, Saxon-JS, XSLT development tool",
     "inLanguage": "en",
     "isAccessibleForFree": true,
     "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -123,10 +122,50 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How do I debug XSLT for SAP Cloud Integration without deploying an iFlow?",
+        "name": "Does XSLTDebugX support SAP Cloud Integration?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "XSLTDebugX simulates the SAP Cloud Integration runtime in your browser — including message headers, exchange properties, and CPI extension functions — so you can run and debug XSLT 3.0 mappings against sample XML and see the output instantly, with no deployment to SAP Integration Suite required."
+          "text": "Yes. XSLTDebugX includes a SAP Cloud Integration runtime profile that simulates CPI message headers, exchange properties, and cpi:setHeader / cpi:setProperty extension functions — so you can test CPI XSLT mapping steps before deploying to an iFlow."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is XSLTDebugX?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration and a general-purpose XPath 3.1 tester. It lets you write and run XSLT stylesheets, evaluate XPath expressions, and inspect XML transformation output — all without installing anything."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which XSLT and XPath versions does XSLTDebugX support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "XSLTDebugX supports XSLT 3.0 transformations and XPath 3.1 expressions, powered by the Saxon-JS 2 engine. XSLT 1.0 and 2.0 are not supported."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I execute XML transformations in the browser?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. XSLTDebugX runs XSLT 3.0 transformations entirely in your browser using Saxon-JS 2. Paste XML input and an XSLT stylesheet, press Ctrl+Enter, and see the output immediately. No server, no upload, no account required."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I test XPath 3.1 expressions online?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. The XPath mode lets you evaluate XPath 3.1 expressions against any XML document with syntax highlighting, expression history, and live result highlighting in the source XML."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does XSLTDebugX require installation?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. XSLTDebugX runs entirely in a modern browser — Chrome, Firefox, Safari, or Edge. There is nothing to install, and no account is required. Open the page and start writing XSLT."
         }
       },
       {
@@ -135,22 +174,6 @@
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Yes. XSLTDebugX is free, open-source (AGPL-3.0 licensed), and requires no account. It runs entirely in your browser — no XML, XSLT, or message data is sent to any server."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Which XSLT and XPath versions are supported?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "XSLTDebugX supports XSLT 3.0 transformations and XPath 3.1 expressions, powered by the Saxon-JS 2 engine — the same XSLT/XPath processor family used by SAP Cloud Integration."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I test XPath expressions against XML in the browser?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. The XPath mode lets you evaluate XPath 3.1 expressions against any XML document with syntax highlighting, expression history, and live result highlighting in the source XML."
         }
       },
       {
@@ -180,7 +203,7 @@
       {
         "@type": "ListItem",
         "position": 2,
-        "name": "XSLT 3.0 Debugger & XPath Tester for SAP Cloud Integration",
+        "name": "Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester",
         "item": "https://xsltdebugx.pages.dev/"
       }
     ]
@@ -202,28 +225,55 @@
      and for screen readers. Visually hidden via .seo-content (clip-path, off-screen)
      but kept in the accessibility tree. The page H1 lives here. -->
 <section class="seo-content" aria-label="About XSLTDebugX">
-  <h1>XSLTDebugX — Free Online XSLT 3.0 Debugger & IDE for SAP Cloud Integration</h1>
-  <p>XSLTDebugX is a free online XSLT debugger and XPath 3.1 tester designed for SAP Cloud Integration (CPI) developers. Debug, test, and validate XSLT transformations directly in your browser without deploying to SAP Integration Suite.</p>
-  <h2>XSLT Debugger Features</h2>
+  <h1>XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester</h1>
+  <p>XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration (CPI) developers. Test and debug CPI XSLT mapping steps online with real headers, exchange properties, and CPI extension functions — no deployment to SAP Integration Suite needed. It also works as a general-purpose XSLT 3.0 and XPath 3.1 development environment for any XML transformation workflow.</p>
+  <h2>SAP Cloud Integration XSLT Features</h2>
   <ul>
-    <li>Online XSLT 3.0 transformation engine powered by Saxon-JS 2</li>
-    <li>XPath 3.1 expression tester with syntax highlighting and history</li>
-    <li>SAP Cloud Integration runtime simulation — debug with headers, properties, and extension functions</li>
-    <li>61 built-in examples covering basic to advanced XSLT patterns</li>
+    <li>SAP Cloud Integration (CPI) runtime simulation with headers and exchange properties</li>
+    <li>cpi:setHeader and cpi:setProperty extension function support</li>
+    <li>Test CPI XSLT mapping steps before deploying to SAP Integration Suite iFlows</li>
+    <li>CPI-compatible Saxon-JS 2 engine — the same XSLT/XPath processor family used by SAP Integration Suite</li>
+    <li>SAP CPI XPath 3.1 expression testing against real XML payloads</li>
+  </ul>
+  <h2>XSLT 3.0 & XPath 3.1 Features</h2>
+  <ul>
+    <li>XSLT 3.0 transformation engine powered by Saxon-JS 2</li>
+    <li>XPath 3.1 expression evaluator with live result highlighting and expression history</li>
     <li>Monaco Editor with XML/XSLT syntax highlighting and real-time error detection</li>
+    <li>Workspace Explorer — save, organise and search named XSLT and XPath sessions in browser-local storage</li>
+    <li>61 built-in examples covering basic to advanced XSLT 3.0 patterns, XPath expressions, and SAP CPI patterns</li>
     <li>Share XSLT transformations via URL — no server or account needed</li>
     <li>Dark and light theme support</li>
     <li>Runs entirely in your browser — no installation, no data sent to servers</li>
   </ul>
   <h2>Use Cases</h2>
   <ul>
-    <li>Debug and test XSLT mappings for SAP Integration Suite iFlows offline</li>
-    <li>Test XPath expressions against sample XML documents online</li>
+    <li>Test SAP Cloud Integration XSLT mappings offline before deploying to CPI iFlows</li>
+    <li>Debug CPI XSLT transformations with the actual headers, properties, and exchange context</li>
+    <li>Develop and test XSLT 3.0 stylesheets online without any local setup</li>
+    <li>Evaluate and debug XPath 3.1 expressions against sample XML documents</li>
+    <li>Validate XML structure and inspect XSLT transformation output</li>
     <li>Learn XSLT 3.0 with interactive examples and instant feedback</li>
-    <li>Validate XML structure and XSLT transformation output before deployment</li>
   </ul>
-  <h2>Why Use an Online XSLT Debugger?</h2>
-  <p>Testing XSLT in SAP Cloud Integration requires deploying iFlows and checking trace logs — slow and tedious. XSLTDebugX lets you debug XSLT mappings instantly in your browser with the same headers, properties, and Cloud Integration extension functions available at runtime. It's the fastest way to develop and test SAP Cloud Integration XSLT transformations.</p>
+  <h2>Frequently Asked Questions</h2>
+  <dl>
+    <dt>What is XSLTDebugX?</dt>
+    <dd>XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration and a general-purpose XPath 3.1 tester. It runs entirely in your browser using Saxon-JS 2 — no installation or account needed.</dd>
+    <dt>Does XSLTDebugX support SAP Cloud Integration?</dt>
+    <dd>Yes. XSLTDebugX includes a SAP Cloud Integration runtime profile that simulates CPI message headers, exchange properties, and cpi:setHeader / cpi:setProperty extension functions — so you can test CPI XSLT mapping steps before deploying to an iFlow.</dd>
+    <dt>Which XSLT and XPath versions does XSLTDebugX support?</dt>
+    <dd>XSLT 3.0 and XPath 3.1, powered by Saxon-JS 2. XSLT 1.0 and 2.0 are not supported.</dd>
+    <dt>Can I execute XML transformations in the browser?</dt>
+    <dd>Yes. Paste XML input and an XSLT stylesheet, press Ctrl+Enter, and see the output immediately — no server or upload required.</dd>
+    <dt>Can I test XPath 3.1 expressions online?</dt>
+    <dd>Yes. The XPath mode evaluates XPath 3.1 expressions against any XML document with live result highlighting and expression history.</dd>
+    <dt>Does XSLTDebugX require installation?</dt>
+    <dd>No. It runs in any modern browser — Chrome, Firefox, Safari, or Edge. Open the page and start writing XSLT.</dd>
+    <dt>Is XSLTDebugX free to use?</dt>
+    <dd>Yes. XSLTDebugX is free and open-source (AGPL-3.0). No account required.</dd>
+    <dt>Does XSLTDebugX work offline?</dt>
+    <dd>After the first load, XSLTDebugX runs entirely client-side — XSLT execution, XPath evaluation, and CPI simulation all happen in your browser with no network calls.</dd>
+  </dl>
 </section>
 
 <!-- True no-JS fallback: shown only when JavaScript is disabled. -->
@@ -252,7 +302,7 @@
   <!-- Visual brand mark, not a heading: the page H1 lives in the .seo-content section above.
        The mark is a stylized transform glyph: opening bracket, arrow, closing bracket —
        readable as <X> → and as a forward-flow arrow. Picks up the SAP-blue gradient. -->
-  <div class="logo" role="img" aria-label="XSLTDebugX — SAP Cloud Integration XSLT IDE">
+  <div class="logo" role="img" aria-label="XSLTDebugX — Free Online XSLT 3.0 IDE for SAP Cloud Integration">
     <svg class="logo-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
       <defs>
         <linearGradient id="xd-mark-grad" x1="0" y1="0" x2="1" y2="1">

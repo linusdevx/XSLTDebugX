@@ -1,7 +1,7 @@
 {
   "name": "XSLTDebugX",
   "short_name": "XSLTDebugX",
-  "description": "Free browser-based XSLT 3.0 and XPath 3.1 IDE for SAP Cloud Integration",
+  "description": "Free browser-based XSLT 3.0 IDE for SAP Cloud Integration and XPath 3.1 tester.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1e1e2e",
