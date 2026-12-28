@@ -619,14 +619,10 @@ function renderExplorerTrash(list, items, search) {
 }
 
 async function openExplorerSession(id) {
-  try {
-    const session = await workspaceStore.getSession(id);
-    if (!session) { await refreshExplorer(); return; }
-    await sessionController.restoreSession(session);
-    if (window.innerWidth < 900) toggleExplorer(false);
-  } catch (error) {
-    reportExplorerActionError(error);
-  }
+  const session = await workspaceStore.getSession(id);
+  if (!session) { await refreshExplorer(); return; }
+  await sessionController.restoreSession(session);
+  if (window.innerWidth < 900) toggleExplorer(false);
 }
 
 async function createExplorerSession(type) {

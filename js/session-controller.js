@@ -279,10 +279,10 @@
 
     async restoreSession(record) {
       if (!record) throw new Error('Session was not found.');
+      await flushPendingSave();
+      record = await this.store.markSessionOpened(record.id);
       this.restoring = true;
       try {
-        await flushPendingSave();
-        record = await this.store.markSessionOpened(record.id);
         if (!record) throw new Error('Session was not found.');
         const mode = record.type === 'xpath' ? 'XPATH' : 'XSLT';
         if (modeManager.mode !== mode) modeManager.setMode(mode);

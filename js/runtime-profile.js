@@ -20,7 +20,11 @@ function setRuntimeProfile(profile, options = {}) {
     renderExGrid();
   }
   if (options.save !== false && window.sessionController) {
-    void sessionController.saveQuickDrafts().catch(error => logError('Could not save runtime profile change', error));
+    if (modeManager?.isXpath) {
+      void sessionController.saveQuickDrafts({ types: ['xslt'] }).catch(error => logError('Could not save runtime profile change', error));
+    } else {
+      scheduleSave();
+    }
   }
   if (options.log !== false) clog(`${next === 'cpi' ? 'Cloud Integration' : 'Standard XSLT'} runtime profile active`, 'info');
 }

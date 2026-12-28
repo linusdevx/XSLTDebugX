@@ -36,11 +36,9 @@ function applyPaneLayout(layout) {
   const ratios = visibleIds.map(id => Number(layout[id]) || 0);
   const total = ratios.reduce((sum, value) => sum + value, 0);
   if (total <= 0) return;
-  resetPaneLayoutStyles();
-  // Measure the workspace container width — stable even before the CSS var
-  // reset causes a reflow, since the workspace itself doesn't resize.
-  // Summing individual column widths here would return stale pre-reset values.
+  // Measure before resetPaneLayoutStyles so the CSS reset doesn't zero-out the width.
   const available = workspace.getBoundingClientRect().width || workspace.offsetWidth;
+  resetPaneLayoutStyles();
   workspace.classList.add('custom-pane-layout');
   visibleIds.forEach((id, index) => workspace.style.setProperty(`--${id}-basis`, `${(ratios[index] / total) * available}px`));
 }
