@@ -90,6 +90,7 @@ function toggleSideCol(side) {
   const col = document.getElementById(side === 'left' ? 'colLeft' : 'colRight');
   if (!col) return;
   col.classList.toggle('collapsed');
+  explorerOutputWasCollapsed = null;
   syncWorkspaceViewButtons();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
   if (typeof restorePaneLayout === 'function') void restorePaneLayout();
@@ -110,7 +111,7 @@ function setConsoleState(state) {
 
   // Relay Monaco continuously during the CSS transition (350ms spring) to prevent blank editor.
   const start = performance.now();
-  const duration = 400;
+  const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
   function pump(now) {
     eds.xml?.layout();
     eds.xslt?.layout();
@@ -327,7 +328,7 @@ function focusMobilePane(id) {
   const pane = document.getElementById(id);
   if (!workspace || !pane || window.innerWidth > 767) return;
   pane.classList.remove('collapsed');
-  workspace.scrollTo({ left: pane.offsetLeft, behavior: 'smooth' });
+  workspace.scrollTo({ left: pane.offsetLeft, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   setTimeout(() => {
     syncMobilePaneNav();
     eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout();
@@ -339,6 +340,7 @@ function setWorkspaceView(view) {
   const center = document.getElementById('colCenter');
   const right = document.getElementById('colRight');
   if (!left || !center || !right) return;
+  explorerOutputWasCollapsed = null;
   if (modeManager.isXpath) {
     left.classList.toggle('collapsed', view === 'output');
     center.classList.add('collapsed');

@@ -185,9 +185,10 @@ function renderExGrid() {
             <span class="ex-card-name">${escHtml(ex.label)}</span>
           </div>
           <div class="ex-card-desc">${escHtml(ex.desc)}</div>
+          <div class="ex-card-detail">${escHtml(exampleDifficulty(ex))} · ${escHtml(exampleOutputSummary(ex))}</div>
           <div class="ex-card-footer">
             <span class="ex-card-tag">${escHtml(catDef.label)}</span>
-            <span class="ex-card-load">Load →</span>
+            <span class="ex-card-load">Load &amp; run →</span>
           </div>
         </div>`;
     });

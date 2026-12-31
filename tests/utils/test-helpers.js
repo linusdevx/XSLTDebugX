@@ -97,7 +97,7 @@ export class EditorPage {
    */
   async clickRun() {
     await this.page.click(this.runButton);
-    await this.page.waitForTimeout(2000);
+    await expect(this.page.locator(this.runButton)).toBeEnabled({ timeout: 20000 });
   }
 
   /**
@@ -458,7 +458,7 @@ export class EditorPage {
   async closeExamplesModal() {
     const backdrop = this.page.locator('#exModalBackdrop');
     if (await backdrop.evaluate(el => el.classList.contains('open'))) {
-      await backdrop.click();
+      await backdrop.click({ position: { x: 4, y: 4 } });
       await this.page.waitForTimeout(500);
     }
   }

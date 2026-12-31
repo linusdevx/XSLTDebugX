@@ -7,13 +7,22 @@ function _getPaneEd(which) {
        : eds.out;
 }
 
+function syncWordWrapButton(which) {
+  const id = which === 'xml' ? 'wrapToggleXml' : which === 'xslt' ? 'wrapToggleXslt' : 'wrapToggleOut';
+  const button = document.getElementById(id);
+  if (!button) return;
+  button.classList.toggle('active', _wrapState[which]);
+  button.setAttribute('aria-pressed', String(_wrapState[which]));
+  button.title = which.toUpperCase() + ' word wrap: ' + (_wrapState[which] ? 'on' : 'off');
+}
+
 function toggleWordWrap(which) {
   const ed = _getPaneEd(which);
   if (!ed) return;
   _wrapState[which] = !_wrapState[which];
   ed.updateOptions({ wordWrap: _wrapState[which] ? 'on' : 'off' });
   const btnId = which === 'xml' ? 'wrapToggleXml' : which === 'xslt' ? 'wrapToggleXslt' : 'wrapToggleOut';
-  document.getElementById(btnId)?.classList.toggle('active', _wrapState[which]);
+  syncWordWrapButton(which);
   clog(`${which.toUpperCase()} word wrap ${_wrapState[which] ? 'on' : 'off'}`, 'info');
   void workspaceStore?.setSetting('wordWrap:' + which, _wrapState[which]).catch(() => {});
 }
@@ -21,32 +30,32 @@ function toggleWordWrap(which) {
 function _restoreWordWrap() {
   ['xml', 'xslt', 'out'].forEach(which => {
     workspaceStore.getSetting('wordWrap:' + which, false).then(on => {
-      if (!on) return;
       const ed = _getPaneEd(which);
       if (!ed) return;
-      _wrapState[which] = true;
-      ed.updateOptions({ wordWrap: 'on' });
+      _wrapState[which] = Boolean(on);
+      ed.updateOptions({ wordWrap: on ? 'on' : 'off' });
       const btnId = which === 'xml' ? 'wrapToggleXml' : which === 'xslt' ? 'wrapToggleXslt' : 'wrapToggleOut';
-      document.getElementById(btnId)?.classList.add('active');
+      syncWordWrapButton(which);
     }).catch(() => {});
   });
 }
 
 function clearPane(which) {
   if (which === 'xml') {
-    // Clear both XML models — content otherwise reappears on mode switch.
-    // Suppress handlers: validation on empty content is a no-op and the
-    // explicit scheduleSave() below is the intended save trigger.
-    _withSuppress(['save', 'validation'], () => {
-      if (xmlModelXslt) xmlModelXslt.setValue('');
-      if (xmlModelXpath) xmlModelXpath.setValue('');
-    });
-    if (xmlModelXslt)  monaco.editor.setModelMarkers(xmlModelXslt,  'xsltdebugx', []);
-    if (xmlModelXpath) monaco.editor.setModelMarkers(xmlModelXpath, 'xsltdebugx', []);
-    if (xmlDecorations)  { xmlDecorations.clear();  xmlDecorations  = null; }
+    const model = eds.xml?.getModel();
+    if (!model) return;
+    const before = model.getValue();
+    model.pushStackElement();
+    model.pushEditOperations([], [{ range: model.getFullModelRange(), text: '' }], () => null);
+    model.pushStackElement();
+    monaco.editor.setModelMarkers(model, 'xsltdebugx', []);
+    if (xmlDecorations) { xmlDecorations.clear(); xmlDecorations = null; }
+    if (modeManager.isXpath) clearXPathResults();
+    else markOutputStale();
     setStatus('Ready', 'ok');
     scheduleSave();
-    clog('XML cleared', 'info');
+    offerClearUndo(model, before, 'XML');
+    clog('Current XML cleared', 'info');
     return;
   }
 
@@ -55,14 +64,20 @@ function clearPane(which) {
   const wasReadOnly = ed.getRawOptions().readOnly;
   if (wasReadOnly) ed.updateOptions({ readOnly: false });
   // Suppress validation on the empty clear — scheduleSave() below is the save trigger.
-  _withSuppress(['validation'], () => ed.setValue(''));
+  const model = ed.getModel();
+  const before = model.getValue();
+  model.pushStackElement();
+  _withSuppress(['validation'], () => model.pushEditOperations([], [{ range: model.getFullModelRange(), text: '' }], () => null));
+  model.pushStackElement();
+  offerClearUndo(model, before, which.toUpperCase());
+  if (which === 'xslt') markOutputStale();
   if (wasReadOnly) ed.updateOptions({ readOnly: true });
   if (which === 'xslt' && eds.xslt) {
     monaco.editor.setModelMarkers(eds.xslt.getModel(), 'xsltdebugx', []);
     if (xsltDecorations) { xsltDecorations.clear(); xsltDecorations = null; }
     setStatus('Ready', 'ok');
   }
-  if (which === 'out') renderOutputKV({}, {});
+  if (which === 'out') { renderOutputKV({}, {}); resetOutputRunState(); }
   if (which !== 'out') scheduleSave();
   clog(`${which.toUpperCase()} cleared`, 'info');
 }

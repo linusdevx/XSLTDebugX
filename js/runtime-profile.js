@@ -7,7 +7,10 @@ function isCpiRuntimeProfile() {
 
 function setRuntimeProfile(profile, options = {}) {
   const next = profile === 'standard' ? 'standard' : 'cpi';
+  if (runtimeProfile !== next && typeof markOutputStale === 'function') markOutputStale();
   runtimeProfile = next;
+  const toolbarSelect = document.getElementById('runtimeProfileSelect');
+  if (toolbarSelect) toolbarSelect.value = next;
   document.body.dataset.runtimeProfile = next;
   const settingsSelect = document.getElementById('settingsRuntimeProfile');
   if (settingsSelect && settingsSelect.value !== next) settingsSelect.value = next;

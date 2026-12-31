@@ -8,33 +8,6 @@ function _runBtnHtml(mode) {
   return `<i data-lucide="zap" width="14" height="14"></i> ${label} <span class="kbd">${_KBD_RUN}</span>`;
 }
 
-function _triggerRunParticles() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const btn = document.getElementById('runBtn');
-  if (!btn) return;
-  const colors = ['#00c8ff', '#6366f1', '#f59e0b', '#10b981', '#ef4444'];
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * 45) * Math.PI / 180;
-    const dist = 20 + Math.random() * 15;
-    const p = document.createElement('span');
-    p.className = 'run-particle';
-    p.style.background = colors[i % colors.length];
-    p.style.setProperty('--px', `${Math.cos(angle) * dist}px`);
-    p.style.setProperty('--py', `${Math.sin(angle) * dist}px`);
-    btn.appendChild(p);
-    setTimeout(() => p.remove(), 700);
-  }
-}
-
-function _flashPaneResult(success) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const pane = document.getElementById('outEd');
-  if (!pane) return;
-  const cls = success ? 'pane-success' : 'pane-error';
-  pane.classList.add(cls);
-  setTimeout(() => pane.classList.remove(cls), success ? 600 : 400);
-}
-
 // Rewrite cpi:setHeader / cpi:setProperty to the js: namespace
 // (http://saxonica.com/ns/globalJS) which Saxon-JS maps to window.xxx().
 // Saxon evaluates ALL arguments (including dynamic ones) and calls our
@@ -51,62 +24,8 @@ function _flashPaneResult(success) {
 // rewrite ignores `cpi:setHeader` etc. inside them. Placeholders preserve
 // newline count so Saxon-reported line numbers stay accurate. U+0001 is
 // forbidden in well-formed XML 1.0 so the token can't collide.
-function _extractInsensitiveRegions(xslt) {
-  const regions = [];
-  const re = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g;
-  const stripped = xslt.replace(re, (match) => {
-    const newlines = (match.match(/\n/g) || []).length;
-    const idx = regions.length;
-    regions.push(match);
-    return '' + idx + '' + '\n'.repeat(newlines);
-  });
-  const restore = (s) => s.replace(/(\d+)/g, (full, idxStr) => {
-    return regions[Number(idxStr)] ?? full;
-  });
-  return { stripped, restore };
-}
-
-function rewriteCPICalls(xslt) {
-  const JS_NS = 'http://saxonica.com/ns/globalJS';
-
-  const { stripped, restore } = _extractInsensitiveRegions(xslt);
-  const hasCPI = /cpi:set(?:Header|Property)/.test(stripped);
-  if (!hasCPI) return { rewritten: xslt, hasCPI: false };
-  xslt = stripped;
-
-  const hasJsNs = /xmlns:js\s*=/.test(xslt);
-  xslt = xslt.replace(/\s*xmlns:cpi\s*=\s*(?:"[^"]*"|'[^']*')/g,
-    hasJsNs ? '' : ` xmlns:js="${JS_NS}"`);
-
-  xslt = xslt.replace(/(exclude-result-prefixes\s*=\s*)(["'])([^"']*)\2/g, (_, attr, q, val) => {
-    const parts = val.split(/\s+/).filter(p => p !== 'cpi' && p !== '');
-    if (parts.length === 0) return '';
-    return attr + q + parts.join(' ') + q;
-  });
-
-  xslt = xslt.replace(/cpi:setHeader\s*\(/g,    'js:cpiSetHeader(');
-  xslt = xslt.replace(/cpi:setProperty\s*\(/g,  'js:cpiSetProperty(');
-
-  return { rewritten: restore(xslt), hasCPI: true };
-}
-
-// Ensure js: namespace is always in exclude-result-prefixes so it never leaks
-// into output — mirrors CPI runtime behaviour.
-function ensureJsExcluded(xslt) {
-  if (!/xmlns:js\s*=/.test(xslt)) return xslt;
-
-  const { stripped, restore } = _extractInsensitiveRegions(xslt);
-
-  if (/(exclude-result-prefixes\s*=)/.test(stripped)) {
-    return restore(stripped.replace(/(exclude-result-prefixes\s*=\s*)(["'])([^"']*)\2/g, (_, attr, q, val) => {
-      const parts = val.split(/\s+/).filter(p => p !== 'js');
-      parts.push('js');
-      return attr + q + parts.filter(Boolean).join(' ') + q;
-    }));
-  } else {
-    return restore(stripped.replace(/(<xsl:(?:stylesheet|transform)\b[^>]*?)(\s*>)/, '$1 exclude-result-prefixes="js"$2'));
-  }
-}
+function rewriteCPICalls(xslt){return XSLTCore.rewriteCPICalls(xslt);}
+function ensureJsExcluded(xslt){return XSLTCore.ensureJsExcluded(xslt);}
 
 // Valid XML NCName: starts with letter or underscore, then letters/digits/.-_
 function isValidNCName(name) {
@@ -288,6 +207,7 @@ function _applyKVFilter(panelId) {
 }
 
 function addKVRow(type) {
+  markOutputStale();
   const id = ++kvIdSeq;
   kvData[type].push({ id, name: '', value: '' });
   renderKV(type);
@@ -295,8 +215,10 @@ function addKVRow(type) {
 }
 
 function deleteKVRow(type, id) {
+  markOutputStale();
   kvData[type] = kvData[type].filter(r => r.id !== id);
   renderKV(type);
+  for (const kind of ['headers', 'properties']) kvData[kind].forEach(row => _validateKVField(kind, row.id));
   scheduleSave();
 }
 
@@ -316,8 +238,9 @@ function updateKV(type, id, field, val) {
   const countEl = document.getElementById(countId);
   if (countEl) countEl.textContent = kvData[type].filter(r => r.name.trim()).length;
   if (field === 'name') {
-    _validateKVField(type, id);
+    for (const kind of ['headers', 'properties']) kvData[kind].forEach(row => _validateKVField(kind, row.id));
   }
+  markOutputStale();
   scheduleSave();
 }
 
@@ -346,12 +269,19 @@ function _validateKVField(type, id) {
   if (!nameInput) return;
 
   const name = nameInput.value.trim();
-  const isValid = !name || isValidNCName(name);  // Empty is OK (not yet filled)
+  const isValid = !name || isValidNCName(name);
+  const same = kvData[type].filter(row => row.name.trim() === name);
+  const cross = kvData[type === 'headers' ? 'properties' : 'headers'].some(row => row.name.trim() === name);
+  const duplicate = name && (same.length > 1 || cross);
+  rowEl.classList.toggle('kv-duplicate', Boolean(duplicate));
 
   if (isValid) {
     rowEl.classList.remove('kv-invalid');
     nameInput.title = '';
-    if (errorEl) errorEl.style.display = 'none';
+    if (errorEl) {
+      errorEl.style.display = duplicate ? '' : 'none';
+      errorEl.textContent = duplicate ? (cross ? 'Duplicate name — property value takes precedence.' : 'Duplicate name — last row takes precedence.') : '';
+    }
   } else {
     rowEl.classList.add('kv-invalid');
     nameInput.title = 'Must start with letter or underscore, then use letters, digits, hyphen, dot, or underscore';
@@ -391,7 +321,8 @@ function renderKV(type) {
   _applyKVFilter(type === 'headers' ? 'hdrPanel' : 'propPanel');
 }
 
-function runTransform() {
+async function runTransform() {
+  if (activeTransform) return;
   if (!guardReady()) return;
 
   consoleErrCount = 0;
@@ -406,6 +337,7 @@ function runTransform() {
     if (!btn) return;
     const elapsed = performance.now() - _runStart;
     const restore = () => {
+      if (activeTransform) return;
       btn.disabled = false;
       modeManager.updateRunButton();
     };
@@ -419,7 +351,7 @@ function runTransform() {
     btn.innerHTML = `${_RUN_BTN_SPINNER} Running… <span class="kbd">${_KBD_RUN}</span>`;
   }
   setStatus('Transforming…', 'busy');
-  _triggerRunParticles();
+
   // Editorial direction B: drives the inter-column data-flow line animation
   // and the logomark arrow pulse. Cleared in the outer finally below.
   document.body.classList.add('running');
@@ -432,85 +364,25 @@ function runTransform() {
     if (!xsltSrc) { clog('XSLT Stylesheet is empty — add a stylesheet first', 'warn'); setStatus('Ready', 'ok'); return; }
 
     setStatus('Validating…', 'busy');
-    if (!preflight(xmlSrc, xsltSrc)) return;
+    if (!preflight(xmlSrc, xsltSrc)) { finishOutputFailure('Validation failed'); return; }
 
-    const t0 = performance.now();
     _transformStarted = true;
-    clog(`Starting XSLT transform — XML ${xmlSrc.length} chars · XSLT ${xsltSrc.length} chars`, 'info');
-    window.goatcounter?.count({ path: 'run-xslt', title: 'Run XSLT' });
-
-    // Rewrite cpi:setHeader/setProperty → js:cpiSetHeader/cpiSetProperty so
-    // Saxon evaluates all arguments (including dynamic ones) and calls our JS interceptors.
-    const cpiRuntime = typeof isCpiRuntimeProfile !== 'function' || isCpiRuntimeProfile();
-    const { rewritten: _xsltRewritten, hasCPI } = cpiRuntime
-      ? rewriteCPICalls(xsltSrc)
-      : { rewritten: xsltSrc, hasCPI: false };
-    const cpiCaptured = { headers: {}, properties: {} };
-    let _prevCpiSetHeader, _prevCpiSetProperty;
-
-    if (hasCPI) {
-      xsltSrc = _xsltRewritten;
-    }
-
-    // Only exclude js: when the CPI rewriter introduced it — don't touch a user's own xmlns:js.
-    if (hasCPI) xsltSrc = ensureJsExcluded(xsltSrc);
-
-    const namedParams = cpiRuntime ? [...kvData.headers, ...kvData.properties].filter(r => r.name.trim()) : [];
-    if (namedParams.length) {
-      clog(`Passing xsl:params: ${namedParams.map(r => r.name).join(', ')}`, 'info');
-    }
-
+    beginOutputRun();
+    const runModel = eds.xml.getModel();
+    const originalStylesheet = xsltSrc;
+    const cpiRuntime = isCpiRuntimeProfile();
     const paramsXPath = cpiRuntime ? buildParamsXPath() : '';
-
-    // Saxon-JS routes xsl:message to console.log("xsl:message: <text>").
-    // Patch console.log to capture and route to clog.
-    const _xslMessages    = [];
-    const _origConsoleLog = console.log;
-    console.log = function(...args) {
-      const first = args[0];
-      if (typeof first === 'string' && first.startsWith('xsl:message: ')) {
-        _xslMessages.push(first.slice(13));
-      } else {
-        _origConsoleLog.apply(console, args);
-      }
-    };
-
+    clog('Starting XSLT transform — XML ' + xmlSrc.length + ' chars · XSLT ' + xsltSrc.length + ' chars', 'info');
+    window.goatcounter?.count({ path: 'run-xslt', title: 'Run XSLT' });
+    const namedParams = cpiRuntime ? [...kvData.headers, ...kvData.properties].filter(r => r.name.trim()) : [];
+    if (namedParams.length) clog('Passing xsl:params: ' + namedParams.map(r => r.name).join(', '), 'info');
+    const capturedInputs = { headers: structuredClone(kvData.headers), properties: structuredClone(kvData.properties) };
     try {
-      if (hasCPI) {
-        _prevCpiSetHeader   = window.cpiSetHeader;
-        _prevCpiSetProperty = window.cpiSetProperty;
-
-        const _cpiStrVal = v => {
-          if (v == null) return '';
-          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return String(v);
-          if (Array.isArray(v)) return v.map(_cpiStrVal).join('');
-          if (v instanceof Node) return v.textContent ?? '';
-          if (typeof v === 'object' && 'textContent' in v) return v.textContent ?? '';
-          return String(v);
-        };
-
-        // setHeader / setProperty — capture computed values into cpiCaptured.
-        window.cpiSetHeader   = (_exchange, name, value) => { cpiCaptured.headers[_cpiStrVal(name)]    = _cpiStrVal(value); return ''; };
-        window.cpiSetProperty = (_exchange, name, value) => { cpiCaptured.properties[_cpiStrVal(name)] = _cpiStrVal(value); return ''; };
-        clog('CPI extension calls detected — rewriting to js: namespace for full dynamic evaluation', 'info');
-      }
-      const output = SaxonJS.XPath.evaluate(
-        `transform(map {
-          'stylesheet-text' : $xslt,
-          'source-node'     : parse-xml($xml),
-          'delivery-format' : 'serialized'
-          ${paramsXPath}
-        })?output`,
-        [],
-        { params: { xslt: xsltSrc, xml: xmlSrc } }
-      );
-
-      const elapsed = (performance.now() - t0).toFixed(1);
-
+      const result = await executeTransform({ xml: xmlSrc, xslt: xsltSrc, cpi: cpiRuntime, paramsXPath });
+      if (eds.xml.getModel() !== runModel || !modeManager.isXslt) return;
+      const { output, elapsed, hasCPI, captured: cpiCaptured } = result;
       if (typeof restoreOutputSection === 'function') restoreOutputSection();
 
-      // Flush xsl:message lines before completion log — natural execution order.
-      _xslMessages.forEach(m => clog(`xsl:message → ${m}`, 'warn'));
 
       // Detect output language from content (CPI-relevant: XML, JSON, plain text/CSV/fixed).
       const _trimmed = output.trimStart();
@@ -547,9 +419,9 @@ function runTransform() {
       const outHdrs  = cpiRuntime ? { ...cpiCaptured.headers } : {};
       const outProps = cpiRuntime ? { ...cpiCaptured.properties } : {};
       if (cpiRuntime) {
-        kvData.headers.filter(r => r.name.trim() && !(r.name.trim() in outHdrs))
+        capturedInputs.headers.filter(r => r.name.trim() && !(r.name.trim() in outHdrs))
                       .forEach(r => { outHdrs[r.name.trim()] = r.value; });
-        kvData.properties.filter(r => r.name.trim() && !(r.name.trim() in outProps))
+        capturedInputs.properties.filter(r => r.name.trim() && !(r.name.trim() in outProps))
                          .forEach(r => { outProps[r.name.trim()] = r.value; });
       }
 
@@ -566,7 +438,9 @@ function runTransform() {
 
       clog(`Transform complete in ${elapsed} ms · output: ${_outLang.toUpperCase()} ✓`, 'success');
       setStatus(`Done · ${elapsed} ms`, 'ok');
-      _flashPaneResult(true);
+      finishOutputRun(elapsed);
+      if (xmlSrc !== eds.xml.getValue().trim() || originalStylesheet !== eds.xslt.getValue().trim() || cpiRuntime !== isCpiRuntimeProfile() || JSON.stringify(capturedInputs) !== JSON.stringify({ headers: kvData.headers, properties: kvData.properties })) markOutputStale();
+      syncWorkspaceViewButtons();
       const colRight = document.getElementById('colRight');
       if (colRight?.classList.contains('collapsed')) {
         colRight.classList.remove('collapsed');
@@ -574,8 +448,9 @@ function runTransform() {
       }
 
     } catch (err) {
-      // Flush xsl:message before error — trace should precede the failure.
-      _xslMessages.forEach(m => clog(`xsl:message → ${m}`, 'warn'));
+      if (err.silent) return;
+      if (err.name === 'AbortError') { finishOutputFailure('Cancelled'); setStatus('Transform cancelled', 'ok'); return; }
+      finishOutputFailure('Failed');
 
       const fullMsg = err.message || String(err);
       const msg = fullMsg.split('\n')[0];
@@ -634,18 +509,13 @@ function runTransform() {
       }
 
       setStatus('Transform failed', 'err');
-      _flashPaneResult(false);
-    } finally {
-      console.log = _origConsoleLog;
-      if (hasCPI) {
-        _prevCpiSetHeader   !== undefined ? (window.cpiSetHeader   = _prevCpiSetHeader)   : delete window.cpiSetHeader;
-        _prevCpiSetProperty !== undefined ? (window.cpiSetProperty = _prevCpiSetProperty) : delete window.cpiSetProperty;
-      }
+
     }
+
 
   } finally {
     // Always re-enable Run button — even if preflight or param building throws.
     resetBtn();
-    document.body.classList.remove('running');
+    if (!activeTransform) document.body.classList.remove('running');
   }
 }

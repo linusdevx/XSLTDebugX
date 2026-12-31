@@ -5,13 +5,13 @@ import { EditorPage } from '../../utils/test-helpers.js';
  * KV Panel Search: filter rows in Headers / Properties / output Headers / output Properties
  * by substring match against name + value. View-only — does not mutate kvData or persistence.
  *
- * Search is an always-visible inline input in each panel header (mirrors the console search).
+ * Search is revealed on demand from each panel header.
  */
 
 test.describe('KV Panel Search', () => {
   let page;
 
-  test.beforeEach(async ({ page: testPage }) => {
+  test.beforeEach(async ({ page: testPage }, testInfo) => {
     page = new EditorPage(testPage);
     try {
       await page.navigate();
@@ -24,10 +24,18 @@ test.describe('KV Panel Search', () => {
       sessionStorage.clear();
     });
     await page.switchToXslt();
+    if (!testInfo.title.includes('reveals search')) {
+      await testPage.evaluate(() => {
+        for (const id of ['hdrPanelSearch', 'propPanelSearch', 'outHdrPanelSearch', 'outPropPanelSearch']) togglePanelSearch(id);
+      });
+    }
   });
 
-  test('search input is always visible in the header bar', async ({ page: testPage }) => {
+  test('reveals search on demand in the header bar', async ({ page: testPage }) => {
+    await expect(testPage.locator('#hdrPanelSearch')).toBeHidden();
+    await testPage.locator('#hdrPanel').getByRole('button', { name: 'Search', exact: true }).click();
     await expect(testPage.locator('#hdrPanelSearch')).toBeVisible();
+    await testPage.locator('#propPanel').getByRole('button', { name: 'Search', exact: true }).click();
     await expect(testPage.locator('#propPanelSearch')).toBeVisible();
   });
 

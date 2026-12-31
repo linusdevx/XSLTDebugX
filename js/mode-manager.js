@@ -22,6 +22,7 @@ class ModeManager {
 
     if (this.mode === newMode) return true;
 
+    if (typeof cancelTransform === 'function') cancelTransform(true);
     const previousMode = this.mode;
     try {
       // Commit the outgoing mode before the mode flag changes. The save chain
@@ -184,6 +185,8 @@ class ModeManager {
       shareBtn.title = this.isXpath ? 'Sharing is only available in XSLT mode' : '';
     }
     if (runtimeStatus) runtimeStatus.hidden = this.isXpath;
+    const toolbarRuntime = document.getElementById('runtimeProfileSelect');
+    if (toolbarRuntime) toolbarRuntime.hidden = this.isXpath;
 
     const bar = document.getElementById('xpathBar');
     if (bar) bar.style.display = this.isXpath ? '' : 'none';

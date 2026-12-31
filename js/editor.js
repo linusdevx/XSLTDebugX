@@ -37,7 +37,7 @@ require(['vs/editor/editor.main'], () => {
     automaticLayout: true,
     folding: true,
     renderLineHighlight: 'all',
-    smoothScrolling: true,
+    smoothScrolling: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     cursorBlinking: 'blink',
     cursorSmoothCaretAnimation: 'off',
     bracketPairColorization: { enabled: true, independentColorPoolPerBracketType: true },
@@ -88,6 +88,7 @@ require(['vs/editor/editor.main'], () => {
   });
 
   modeManager.initializeModels(xmlModelXslt, xmlModelXpath);
+  void restoreEditorPreferences();
 
   // Remeasure fonts after load to fix cursor offset when JetBrains Mono loads async.
   document.fonts.ready.then(() => monaco.editor.remeasureFonts());
@@ -738,6 +739,7 @@ require(['vs/editor/editor.main'], () => {
 
   eds.xslt.onDidChangeModelContent(() => {
     if (_suppress.validation) { _suppress.validation = false; return; }
+    markOutputStale();
     scheduleSave();
     // Clear immediately so stale markers don't linger while user types.
     monaco.editor.setModelMarkers(eds.xslt.getModel(), 'xsltdebugx', []);
@@ -749,6 +751,7 @@ require(['vs/editor/editor.main'], () => {
   eds.xml.onDidChangeModelContent(() => {
     // Synthetic content-change fires during model swap in toggleXPath.
     if (_suppress.xmlChange) { _suppress.xmlChange = false; return; }
+    if (modeManager.isXslt) markOutputStale();
     scheduleSave();
     if (_suppress.validation) { _suppress.validation = false; return; }
     monaco.editor.setModelMarkers(eds.xml.getModel(), 'xsltdebugx', []);
@@ -813,7 +816,7 @@ require(['vs/editor/editor.main'], () => {
         const _defaultExpr = EXAMPLES.xpathNavigation?.xpathExpr ?? '';
         if (typeof _syncXPathInput === 'function') _syncXPathInput(_defaultExpr);
         else { const xi = document.getElementById('xpathInput'); if (xi) xi.value = _defaultExpr; }
-        void sessionController.restoreInitialSession();
+        window.initialSessionRestore = sessionController.restoreInitialSession();
         if (window._pendingShareError) openInvalidShareDialog(window._pendingShareError);
       }
 

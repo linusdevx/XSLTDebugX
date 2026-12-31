@@ -85,23 +85,23 @@ window.addEventListener('workspace-storage-blocked', () => {
 });
 
 function syncExplorerPaneLayout(open) {
-  if (window.innerWidth < 900) return;
-  if (!modeManager?.isXslt) {
-    if (!open) explorerOutputWasCollapsed = null;
-    return;
-  }
+  if (!modeManager?.isXslt) return;
   const output = document.getElementById('colRight');
   if (!output) return;
-  if (open) {
+  const explorer = document.getElementById('workspaceExplorer');
+  const available = window.innerWidth - (open && window.innerWidth >= 900 ? explorer?.getBoundingClientRect().width || 260 : 0);
+  const cramped = open && window.innerWidth >= 900 && available < 1080;
+  if (cramped) {
     if (explorerOutputWasCollapsed == null) explorerOutputWasCollapsed = output.classList.contains('collapsed');
-    output.classList.add('collapsed');
+    if (!document.getElementById('colLeft')?.classList.contains('collapsed') && !document.getElementById('colCenter')?.classList.contains('collapsed')) output.classList.add('collapsed');
   } else if (explorerOutputWasCollapsed != null) {
     output.classList.toggle('collapsed', explorerOutputWasCollapsed);
     explorerOutputWasCollapsed = null;
   }
+  syncWorkspaceViewButtons();
 }
 
-function toggleExplorer(force) {
+function toggleExplorer(force, { persist = true } = {}) {
   const explorer = document.getElementById('workspaceExplorer');
   if (!explorer) return;
   const open = typeof force === 'boolean' ? force : !explorer.classList.contains('open');
@@ -111,7 +111,7 @@ function toggleExplorer(force) {
   document.body.classList.toggle('explorer-open', open);
   syncExplorerPaneLayout(open);
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
-  void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
+  if (persist) void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
   if (open) {
     void refreshExplorer();
     if (window.innerWidth < 900) requestAnimationFrame(() => document.getElementById('explorerSearch')?.focus());
@@ -192,6 +192,10 @@ async function openWorkspaceSettings() {
   const settingsProfile = document.getElementById('settingsRuntimeProfile');
   const settingsOpen = document.getElementById('settingsExplorerOpen');
   if (settingsTheme) settingsTheme.value = document.body.classList.contains('light') ? 'light' : 'dark';
+  const fontSize = document.getElementById('settingsEditorFontSize');
+  if (fontSize) fontSize.value = String(editorFontSize);
+  const executionLimit = document.getElementById('settingsExecutionLimit');
+  if (executionLimit) executionLimit.value = String(transformTimeLimitMs / 1000);
   if (settingsProfile) settingsProfile.value = runtimeProfile;
   if (settingsOpen) settingsOpen.checked = await workspaceStore.getSetting('explorerOpen', true).catch(() => true);
   await refreshWorkspaceSettingsStatus();
@@ -882,11 +886,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   ]);
   const explorer = document.getElementById('workspaceExplorer');
   if (explorer) explorer.style.width = `${Math.max(220, Math.min(360, Number(savedWidth) || 260))}px`;
-  toggleExplorer(open);
+  toggleExplorer(open && window.innerWidth >= 900, { persist: false });
   document.getElementById('explorerSearch')?.addEventListener('input', () => void refreshExplorer());
   if (explorer && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(entries => {
       if (window.innerWidth < 900 || !explorer.classList.contains('open')) return;
+      syncExplorerPaneLayout(true);
       const width = Math.round(entries[0].target.getBoundingClientRect().width);
       if (width < 220 || width > 360) return;
       clearTimeout(explorerResizeTimer);
@@ -956,3 +961,5 @@ document.addEventListener('click', event => {
   if (!event.target.closest('.current-item')) toggleSessionMenu(false);
   if (!event.target.closest('.explorer-row-menu-wrap')) _closeExplorerMenus();
 });
+
+window.addEventListener('resize', () => syncExplorerPaneLayout(document.getElementById('workspaceExplorer')?.classList.contains('open')));

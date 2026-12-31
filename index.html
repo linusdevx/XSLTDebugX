@@ -50,6 +50,7 @@
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ui-refinements.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js" integrity="sha384-vH04Z+zI3w7R5bYp/CyMXrqL2G1nakpI6Sa1+0jVZGPBz42IYZJbJRRm9phihVLH" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@1.34.0/dist/umd/lucide.min.js" integrity="sha384-TkyaYJPudUfB9a60ZTQjPXXxBGDxeXJy48PDE1DeZnOdKs/QdAs3pP/B9ApNJIH8" crossorigin="anonymous"></script>
   <script src="./node_modules/fflate/umd/index.js"></script>
@@ -330,11 +331,13 @@
     <div class="session-menu" id="sessionMenu" role="menu" hidden>
       <button role="menuitem" onclick="toggleSessionMenu(false);createExplorerSession('xslt').catch(reportExplorerActionError)">New XSLT mapping</button>
       <button role="menuitem" onclick="toggleSessionMenu(false);createExplorerSession('xpath').catch(reportExplorerActionError)">New XPath query</button>
-      <button role="menuitem" onclick="toggleSessionMenu(false);saveCurrentAsCopy().catch(reportExplorerActionError)">Save as copy…</button>
+      <button role="menuitem" onclick="toggleSessionMenu(false);saveCurrentAsCopy().catch(reportExplorerActionError)">Save as named session…</button>
       <button role="menuitem" id="sessionMenuDuplicate" onclick="toggleSessionMenu(false);duplicateCurrentSession().catch(reportExplorerActionError)">Duplicate current</button>
       <span class="session-menu-separator"></span>
       <button role="menuitem" onclick="toggleSessionMenu(false);clearSavedState()">Clear current content</button>
-      <span class="session-menu-separator session-menu-mobile" aria-hidden="true"></span>
+      <button class="session-menu-layout" role="menuitem" onclick="toggleSessionMenu(false);setWorkspaceView('all')">Show all panes</button>
+<button class="session-menu-layout" role="menuitem" onclick="toggleSessionMenu(false);openWorkspaceSettings()">Change XSLT runtime</button>
+<span class="session-menu-separator session-menu-mobile" aria-hidden="true"></span>
       <button class="session-menu-mobile" role="menuitem" id="sessionMenuShare" onclick="toggleSessionMenu(false);openShareModal()">Share current XSLT</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);toggleTheme()">Toggle light / dark theme</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);openHelpModal()">Help &amp; shortcuts</button>
@@ -343,21 +346,37 @@
     </div>
   </div>
 
-  <div class="h-spacer"></div>
+  <button type="button" id="saveNamedSessionBtn" class="ex-btn" onclick="saveCurrentAsCopy().catch(reportExplorerActionError)">Save as…</button>
+  <span class="workspace-local-label">Local workspace</span>
+  <div class="header-utilities" aria-label="Workspace utilities"><button class="ex-btn xf-session-share" id="shareBtn" onclick="openShareModal()">
+    <i data-lucide="share2" width="14" height="14"></i>
+    Share
+  </button>
+<button class="header-icon-btn theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle light / dark theme" title="Toggle light / dark theme">
+    <i data-lucide="sun" width="15" height="15" class="theme-icon-sun"></i>
+    <i data-lucide="moon" width="15" height="15" class="theme-icon-moon"></i>
+  </button>
+<button class="header-icon-btn help-btn" id="helpBtn" onclick="openHelpModal()" aria-label="Help — features & shortcuts" title="Help — features &amp; shortcuts (Ctrl+/)" aria-keyshortcuts="Control+Slash Meta+Slash">
+    <i data-lucide="circle-help" width="15" height="15"></i>
+  </button>
+<button class="header-icon-btn" id="settingsBtn" onclick="openWorkspaceSettings()" aria-label="Settings" title="Settings (Ctrl+,)" aria-keyshortcuts="Control+Comma Meta+Comma">
+    <i data-lucide="settings" width="15" height="15"></i>
+  </button>
+<button class="header-icon-btn" id="aboutBtn" onclick="openAboutDialog()" aria-label="About XSLTDebugX" title="About XSLTDebugX">
+    <i data-lucide="info" width="15" height="15"></i>
+  </button></div>
 
   <nav aria-label="Main actions">
+  <select id="runtimeProfileSelect" aria-label="XSLT runtime" title="XSLT runtime" onchange="setRuntimeProfile(this.value)"><option value="cpi">Cloud Integration</option><option value="standard">Standard XSLT</option></select>
   <div class="workspace-view-switcher" id="workspaceViewSwitcher" aria-label="Workspace view">
-    <button type="button" data-workspace-view="edit" onclick="setWorkspaceView('edit')" aria-label="Focus editors" title="Editors"><i data-lucide="panels-top-left" width="13" height="13"></i></button>
-    <button type="button" data-workspace-view="all" onclick="setWorkspaceView('all')" aria-label="Show all panes" title="All panes"><i data-lucide="columns-3" width="13" height="13"></i></button>
-    <button type="button" data-workspace-view="output" onclick="setWorkspaceView('output')" aria-label="Focus output" title="Output"><i data-lucide="panel-right" width="13" height="13"></i></button>
+    <button type="button" data-workspace-view="edit" onclick="setWorkspaceView('edit')" aria-label="Focus editors" title="Editors"><i data-lucide="panels-top-left" width="13" height="13"></i><span>Editors</span></button>
+    <button type="button" data-workspace-view="all" onclick="setWorkspaceView('all')" aria-label="Show all panes" title="All panes"><i data-lucide="columns-3" width="13" height="13"></i><span>All</span></button>
+    <button type="button" data-workspace-view="output" onclick="setWorkspaceView('output')" aria-label="Focus output" title="Output"><i data-lucide="panel-right" width="13" height="13"></i><span>Output</span></button>
   </div>
 
   <div class="header-nav-divider" aria-hidden="true"></div>
 
-  <button class="ex-btn xf-session-share" id="shareBtn" onclick="openShareModal()">
-    <i data-lucide="share2" width="14" height="14"></i>
-    Share
-  </button>
+
 
   <button class="ex-btn" id="exBtn" onclick="openExModal()">
     <i data-lucide="book-open" width="14" height="14"></i>
@@ -378,24 +397,16 @@
 
   <div class="header-nav-divider" aria-hidden="true"></div>
 
-  <button class="header-icon-btn theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle light / dark theme" title="Toggle light / dark theme">
-    <i data-lucide="sun" width="15" height="15" class="theme-icon-sun"></i>
-    <i data-lucide="moon" width="15" height="15" class="theme-icon-moon"></i>
-  </button>
 
-  <button class="header-icon-btn help-btn" id="helpBtn" onclick="openHelpModal()" aria-label="Help — features & shortcuts" title="Help — features &amp; shortcuts (Ctrl+/)" aria-keyshortcuts="Control+Slash Meta+Slash">
-    <i data-lucide="circle-help" width="15" height="15"></i>
-  </button>
 
-  <button class="header-icon-btn" id="settingsBtn" onclick="openWorkspaceSettings()" aria-label="Settings" title="Settings (Ctrl+,)" aria-keyshortcuts="Control+Comma Meta+Comma">
-    <i data-lucide="settings" width="15" height="15"></i>
-  </button>
 
-  <button class="header-icon-btn" id="aboutBtn" onclick="openAboutDialog()" aria-label="About XSLTDebugX" title="About XSLTDebugX">
-    <i data-lucide="info" width="15" height="15"></i>
-  </button>
 
-  <button class="run-btn" id="runBtn" aria-label="Run XSLT transform" onclick="createRipple(event); runTransform()">
+
+
+
+
+  <button type="button" id="cancelTransformBtn" class="ex-btn" onclick="cancelTransform()" hidden>Cancel</button>
+  <button class="run-btn" id="runBtn" aria-label="Run XSLT transform" onclick="runTransform()">
     <i data-lucide="zap" width="14" height="14"></i>
     Run
     <span class="kbd">Ctrl+↵</span>
@@ -403,6 +414,7 @@
   </nav>
 </header>
 
+<div id="mobileSessionName" class="mobile-session-name">Quick Playground</div>
 <nav class="mobile-pane-nav" id="mobilePaneNav" aria-label="Editor panes">
   <button type="button" data-pane="colLeft" onclick="focusMobilePane('colLeft')">Input</button>
   <button type="button" data-pane="colCenter" onclick="focusMobilePane('colCenter')">Transform</button>
@@ -482,7 +494,9 @@
               autocomplete="off" spellcheck="false"></textarea>
           </div>
         </div>
-        <!-- ── XPath Hints Strip ── -->
+        <details id="xpathNamespaces" class="xpath-namespaces"><summary>Namespaces <span id="xpathNamespaceCount">0</span></summary><p>Bind prefixes for your XML. Use a prefix such as ns for a default namespace.</p><div id="xpathNamespaceRows"></div><button type="button" onclick="addXPathNamespace()">Add namespace</button><button type="button" onclick="detectXPathNamespaces()">Detect from XML</button><p id="xpathNamespaceError" class="namespace-error" hidden></p></details>
+<p class="xpath-share-note">XPath sharing is unavailable. Save a named query or export a workspace backup.</p>
+<!-- ── XPath Hints Strip ── -->
         <div class="xpath-hints-strip" id="xpathHintsStrip" style="display:none"></div>
       </div>
       <!-- ── XML Input Message bar (always visible) ── -->
@@ -499,15 +513,17 @@
           <span class="lang-badge">XML</span>
           <button class="pane-icon-btn" aria-label="Format XML" title="Format XML" onclick="fmtEditor('xml')"><i data-lucide="align-left" width="14" height="14"></i></button>
           <button class="pane-icon-btn" aria-label="Copy XML" title="Copy XML" onclick="copyPane('xml')"><i data-lucide="copy" width="14" height="14"></i></button>
-          <button class="pane-icon-btn" aria-label="Clear XML" title="Clear XML" onclick="clearPane('xml')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
           <div class="pane-divider"></div>
-          <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXml" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xml')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
-          <button class="pane-icon-btn" aria-label="Upload XML file" title="Upload XML file" onclick="triggerUpload('xml')"><i data-lucide="upload" width="14" height="14"></i></button>
+          <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXml" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xml')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+          <button class="pane-icon-btn" aria-label="Open XML file" title="Open XML file" onclick="triggerUpload('xml')"><i data-lucide="folder-open" width="14" height="14"></i></button>
           <button class="pane-icon-btn" aria-label="Download XML file" title="Download XML file" onclick="downloadPane('xml','input.xml')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear XML" title="Clear XML in the current mode (Undo available)" onclick="clearPane('xml')"><i data-lucide="eraser" width="14" height="14"></i></button>
           <div class="pane-divider"></div>
           <button class="collapse-btn" aria-label="Collapse panel" title="Collapse panel" onclick="toggleSideCol('left')"><i data-lucide="chevron-left" width="14" height="14"></i></button>
         </div>
-        <input type="file" class="file-input-hidden" id="uploadXml" accept=".xml,.xsl,.xslt,.txt" aria-label="Upload XML file" onchange="handleUpload(event,'xml')">
+        <input type="file" class="file-input-hidden" id="uploadXml" accept=".xml,.xsl,.xslt,.txt" aria-label="Open XML file" onchange="handleUpload(event,'xml')">
       </div>
 
       <div class="editor-wrap" id="xmlEdWrap">
@@ -560,13 +576,15 @@
         <span class="lang-badge">XSLT</span>
         <button class="pane-icon-btn" aria-label="Format XSLT" title="Format XSLT" onclick="fmtEditor('xslt')"><i data-lucide="align-left" width="14" height="14"></i></button>
         <button class="pane-icon-btn" aria-label="Copy XSLT" title="Copy XSLT" onclick="copyPane('xslt')"><i data-lucide="copy" width="14" height="14"></i></button>
-        <button class="pane-icon-btn" aria-label="Clear XSLT" title="Clear XSLT" onclick="clearPane('xslt')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
         <div class="pane-divider"></div>
-        <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXslt" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xslt')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
-        <button class="pane-icon-btn" aria-label="Upload XSLT file" title="Upload XSLT file" onclick="triggerUpload('xslt')"><i data-lucide="upload" width="14" height="14"></i></button>
+        <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXslt" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xslt')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+        <button class="pane-icon-btn" aria-label="Open XSLT file" title="Open XSLT file" onclick="triggerUpload('xslt')"><i data-lucide="folder-open" width="14" height="14"></i></button>
         <button class="pane-icon-btn" aria-label="Download XSLT file" title="Download XSLT file" onclick="downloadPane('xslt','stylesheet.xslt')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear XSLT" title="Clear XSLT" onclick="clearPane('xslt')"><i data-lucide="eraser" width="14" height="14"></i></button>
       </div>
-      <input type="file" class="file-input-hidden" id="uploadXslt" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSLT file" onchange="handleUpload(event,'xslt')">
+      <input type="file" class="file-input-hidden" id="uploadXslt" accept=".xsl,.xslt,.xml,.txt" aria-label="Open XSLT file" onchange="handleUpload(event,'xslt')">
     </div>
     <div class="editor-wrap" id="xsltEdWrap" style="flex:1;min-height:0;">
       <div id="xsltEd"></div>
@@ -601,7 +619,7 @@
   <div class="pane-splitter" id="paneSplitterSecondary" role="separator" aria-orientation="vertical" aria-label="Resize XSLT and output panes" tabindex="0" title="Drag to resize · double-click to reset"></div>
 
   <!-- RIGHT: XPath bar + Results + Output -->
-  <div class="col col-side collapsed" id="colRight">
+  <div class="col col-side" id="colRight">
     <!-- Collapsed tab -->
     <div class="col-tab" role="button" tabindex="0" aria-label="Expand output panel" onclick="toggleSideCol('right')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSideCol('right')}">
       <div class="col-tab-dot ind-out"></div>
@@ -651,19 +669,22 @@
           <div class="pane-actions" onclick="event.stopPropagation()">
             <span class="lang-badge" id="outLangBadge">XML</span>
             <button class="pane-icon-btn" aria-label="Copy output" title="Copy output" onclick="copyPane('out')"><i data-lucide="copy" width="14" height="14"></i></button>
-            <button class="pane-icon-btn" aria-label="Clear output" title="Clear output" onclick="clearPane('out')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
             <div class="pane-divider"></div>
-            <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleOut" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('out')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+            <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleOut" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('out')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
             <button class="pane-icon-btn" id="outDownloadBtn" aria-label="Download output as XML" title="Download output as XML" onclick="downloadPane('out','output.xml')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear output" title="Clear output" onclick="clearPane('out')"><i data-lucide="eraser" width="14" height="14"></i></button>
             <div class="pane-divider"></div>
             <button class="collapse-btn" aria-label="Collapse panel" title="Collapse panel" onclick="toggleSideCol('right')"><i data-lucide="chevron-right" width="14" height="14"></i></button>
           </div>
         </div>
+        <div id="outputRunStatus" class="output-run-status" hidden></div>
         <div class="editor-wrap" id="outEdWrap">
           <div id="outEd"></div>
           <!-- Empty-state hint shown over the Output editor when it has no content.
                Hidden via CSS when #outEdWrap.has-content is set by transform.js. -->
-          <div class="empty-output-hint" aria-hidden="true">
+<div class="empty-output-hint" aria-hidden="true">
             <div class="empty-output-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 5v14M19 12l-7 7-7-7"/>
@@ -724,7 +745,8 @@
         <input class="share-url-input" id="shareUrlInput" readonly aria-label="Share URL" onclick="this.select()">
         <button class="share-copy-btn" id="shareCopyBtn" onclick="_copyShareUrl(document.getElementById('shareUrlInput').value, false)">Copy URL</button>
       </div>
-      <div class="share-hint">Your XML, XSLT, headers, properties, and runtime profile are embedded directly in this URL. Anyone with the link can read them, and the URL may remain in browser history, chat systems, logs, or screenshots. The recipient chooses whether to open temporarily or save a copy.</div>
+      <button type="button" class="settings-action" onclick="exportCurrentCase()">Export this case as a file</button>
+<div class="share-hint">Your XML, XSLT, headers, properties, and runtime profile are embedded directly in this URL. Anyone with the link can read them, and the URL may remain in browser history, chat systems, logs, or screenshots. The recipient chooses whether to open temporarily or save a copy.</div>
       <div class="incoming-share-error" id="shareLengthWarning" role="status" hidden></div>
     </div>
   </div>
@@ -824,6 +846,8 @@
       <label class="settings-row"><span><strong>Theme</strong><small>Applied immediately and remembered locally.</small></span>
         <select id="settingsTheme" onchange="setWorkspaceTheme(this.value)"><option value="dark">Dark</option><option value="light">Light</option></select>
       </label>
+      <label class="settings-row"><span><strong>Editor text size</strong><small>Applies to Input, Transform, and Output.</small></span><select id="settingsEditorFontSize" onchange="setEditorFontSize(this.value)"><option value="12">12 px</option><option value="13">13 px</option><option value="14" selected>14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
+      <label class="settings-row"><span><strong>Execution time limit</strong><small>Stops long XSLT runs. Cancel is always available.</small></span><select id="settingsExecutionLimit" onchange="setExecutionTimeLimit(this.value)"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></label>
       <label class="settings-row"><span><strong>XSLT runtime</strong><small>Cloud Integration enables headers/properties; Standard keeps a plain XSLT workflow.</small></span>
         <select id="settingsRuntimeProfile" onchange="setRuntimeProfile(this.value)"><option value="cpi">Cloud Integration</option><option value="standard">Standard XSLT</option></select>
       </label>
@@ -836,11 +860,12 @@
       <div class="settings-row"><span><strong>Local workspace storage</strong><small id="settingsStorageStatus">Checking…</small></span>
         <small>Saved automatically on this device</small>
       </div>
-      <div class="settings-row"><span><strong>Workspace backup</strong><small>Export or merge a validated ZIP as new copies.</small></span>
+      <div class="settings-row"><span><strong>Workspace data · backup and import</strong><small>Export or merge a validated ZIP as new copies.</small></span>
         <span class="settings-inline-actions"><button type="button" class="settings-action" onclick="downloadWorkspaceBackup()">Backup</button><button type="button" class="settings-action" onclick="document.getElementById('backupImportInput').click()">Import</button></span>
         <input type="file" class="file-input-hidden" id="backupImportInput" accept=".zip,application/zip" aria-label="Import workspace backup" onchange="prepareWorkspaceBackupImport(this.files[0])">
       </div>
-      <div class="settings-row"><span><strong>Trash</strong><small id="settingsTrashStatus">Checking…</small></span>
+      <div class="settings-row"><span><strong>Single case file</strong><small>Export the current mapping or query. Import creates a new saved session.</small></span><span class="settings-inline-actions"><button type="button" class="settings-action" onclick="exportCurrentCase()">Export case</button><button type="button" class="settings-action" onclick="document.getElementById('caseImportInput').click()">Import case</button></span><input type="file" id="caseImportInput" class="file-input-hidden" accept=".json,application/json" onchange="importCurrentCase(this.files[0])"></div>
+<div class="settings-row"><span><strong>Trash</strong><small id="settingsTrashStatus">Checking…</small></span>
         <button type="button" class="settings-action danger" onclick="emptyWorkspaceTrash()">Empty Trash</button>
       </div>
       <div class="settings-row settings-danger-row"><span><strong>Delete local workspace data</strong><small>Removes sessions, drafts, folders, Trash, and workspace settings from this browser.</small></span>
@@ -893,7 +918,8 @@
           </a>
         </div>
       </div>
-      <p>A browser-based XSLT 3.0 and XPath 3.1 debugger with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
+      <p>A local-first XSLT 3.0 and XPath 3.1 workspace with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
+      <p><strong>Engine:</strong> Saxon-JS 2. XSLT runs in a cancellable browser worker; XPath supports editable namespace bindings. Your named mappings and queries are saved in this browser profile. Use a workspace backup or case file to transfer them.</p>
       <p><strong>Privacy and network:</strong> XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p>
       <p class="about-trademark">SAP® is a trademark of SAP SE; this project is not affiliated with or endorsed by SAP SE.</p>
       <div class="about-links">
@@ -1043,10 +1069,14 @@
 
       <div class="help-section">
         <div class="help-section-title">Session & Share</div>
+        <div class="help-row"><span class="help-key">Run and Cancel</span><span>XSLT runs in a local browser worker. Cancel stops execution; a configurable time limit stops runaway transformations.</span></div>
+        <div class="help-row"><span class="help-key">Result freshness</span><span>Output shows its last-run time and warns when inputs change or a later run fails.</span></div>
+        <div class="help-row"><span class="help-key">XPath namespaces</span><span>Expand Namespaces in XPath mode to detect or edit prefix/URI bindings; named queries remember them.</span></div>
+        <div class="help-row"><span class="help-key">Case files</span><span>Settings exports the current mapping or query as JSON. Import creates a new saved session.</span></div>
         <div class="help-row"><span class="help-key">Auto-save</span><span>Quick Playground and named sessions save locally 800ms after you stop typing</span></div>
         <div class="help-row"><span class="help-key">Explorer</span><span>Use "+ XSLT", "+ XPath", or folder buttons in the Explorer header to create items · click "···" on any row for rename, duplicate, move, or trash actions</span></div>
-        <div class="help-row"><span class="help-key">Runtime</span><span>Cloud Integration enables header/property simulation; Standard XSLT runs without CPI injection — change in Settings (Ctrl+,)</span></div>
-        <div class="help-row"><span class="help-key">Clear content</span><span>Mode-aware reset — in Session menu (top bar); named records remain saved</span></div>
+        <div class="help-row"><span class="help-key">Runtime</span><span>Cloud Integration enables header/property simulation; Standard XSLT runs without CPI injection — change in the toolbar or Settings (Ctrl+,)</span></div>
+        <div class="help-row"><span class="help-key">Clear content</span><span>Mode-aware reset in the Session menu; use the Undo toast to recover the previous content</span></div>
         <div class="help-row"><span class="help-key">Share</span><span>Recipient chooses temporary open or a separately saved copy; existing work is not overwritten</span></div>
       </div>
     </div>
@@ -1093,6 +1123,7 @@
 <script src="js/session-controller.js"></script>
 <script src="js/validate.js"></script>
 <script src="js/panes.js"></script>
+<script src="js/transform-core.js"></script>
 <script src="js/transform.js"></script>
 <script src="js/examples-data.js"></script>
 <script src="js/modal.js"></script>
@@ -1106,6 +1137,7 @@
 <script src="js/backup.js"></script>
 <script src="js/xpath.js"></script>
 <script src="js/themes.js"></script>
+<script src="js/ui-refinements.js"></script>
 <script src="js/editor.js"></script>
 
 </body>

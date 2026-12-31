@@ -1,5 +1,6 @@
 // vite.config.js
 import { defineConfig } from 'vite';
+import { buildWorker } from './scripts/build-worker.mjs';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { execSync } from 'child_process';
@@ -51,6 +52,7 @@ const JS_MODULES = [
   'js/session-controller.js',
   'js/validate.js',
   'js/panes.js',
+  'js/transform-core.js',
   'js/transform.js',
   'js/examples-data.js',
   'js/modal.js',
@@ -62,6 +64,7 @@ const JS_MODULES = [
   'js/backup.js',
   'js/xpath.js',
   'js/themes.js',
+  'js/ui-refinements.js',
   'js/editor.js',
 ];
 
@@ -74,7 +77,7 @@ export default defineConfig({
         if (id === 'virtual:css-only') return '\0virtual:css-only';
       },
       load(id) {
-        if (id === '\0virtual:css-only') return "import '/css/style.css';";
+        if (id === '\0virtual:css-only') return "import '/css/style.css'; import '/css/ui-refinements.css';";
       },
     },
 
@@ -138,6 +141,8 @@ export default defineConfig({
         // ── Vendor + config files ─────────────────────────────────────────
         mkdirSync('dist/lib', { recursive: true });
         copyFileSync('lib/SaxonJS2.js', 'dist/lib/SaxonJS2.js');
+        buildWorker('dist/lib/execution-worker.js');
+        copyFileSync('lib/xmldom.LICENSE', 'dist/lib/xmldom.LICENSE');
         copyFileSync('node_modules/fflate/umd/index.js', 'dist/lib/fflate.js');
         copyFileSync('_headers', 'dist/_headers');
         if (existsSync('_redirects')) copyFileSync('_redirects', 'dist/_redirects');
@@ -178,6 +183,7 @@ export default defineConfig({
         html = html.replace('src="./lib/SaxonJS2.js"', 'src="lib/SaxonJS2.js"');
         html = html.replace('src="./node_modules/fflate/umd/index.js"', 'src="lib/fflate.js"');
         if (cssFile) html = html.replace('href="css/style.css"', `href="${cssFile}"`);
+        html = html.replace(/<link rel="stylesheet" href="css\/ui-refinements.css">/, '');
         html = html.replace('</body>', `  <script src="${jsFilename}"></script>\n</body>`);
         // Refresh JSON-LD dateModified — keeps SEO signals current without manual edits
         html = html.replace(/"dateModified":\s*"[^"]*"/, `"dateModified": "${lastModified}"`);

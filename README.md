@@ -1,6 +1,6 @@
 # XSLTDebugX — General-Purpose XSLT 3.0 IDE and Debugger
 
-![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white) ![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen) [![No Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)](SECURITY.md)
+![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white) [![No Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)](SECURITY.md)
 
 > A local-first XSLT 3.0 IDE and XPath 3.1 evaluator for XSLT developers. Write, run, and iterate on stylesheets entirely in the browser — with built-in SAP Cloud Integration (CPI) runtime simulation as a specialist capability.
 
@@ -36,16 +36,16 @@ For SAP CPI developers, XSLTDebugX goes further: it simulates the CPI runtime wi
 
 ### Run locally
 
-Requires **Node.js ≥ 18** and **npm**.
+Requires **Node.js ≥ 20.19** and **npm**.
 
 ```bash
 git clone https://github.com/linusdevx/XSLTDebugX.git
 cd XSLTDebugX
-npm install         # installs devDependencies (Playwright, http-server, Vite)
-npm run serve       # serve source files directly — no build needed for local dev
+npm install         # installs the build tools and local browser libraries
+npm run serve       # builds the execution worker, then serves the app
 ```
 
-Then open <http://localhost:8000> in your browser. Or open `index.html` directly — no server required for basic use.
+Then open <http://localhost:8000> in your browser. Use a local HTTP server; browser workers require an HTTP/HTTPS origin.
 
 For the full local dev / debugging guide, see **[.github/docs/DEVELOPMENT.md](.github/docs/DEVELOPMENT.md)**.
 
@@ -97,6 +97,12 @@ A condensed highlight reel — the full catalog (200+ features with file/functio
 - **Local persistence** — quick-playground drafts and named sessions auto-save locally. Workspace data uses IndexedDB and stays in the current browser profile.
 - **Backup and restore** — export a validated ZIP of saved work and import it as new copies without overwriting existing sessions.
 - **Output detection** — auto-detects XML / JSON / plain text from the actual output, switches Monaco language, updates download filename.
+- **Redesigned workspace** — readable interface typography, a session header above the command toolbar, flat panels, and larger phone controls.
+- **Cancellable XSLT** — execution runs in a local browser worker, streams xsl:message, and can be cancelled; a configurable time limit stops runaway transforms.
+- **Result freshness** — last-run time and an explicit stale-result warning after input, stylesheet, or runtime changes.
+- **XPath namespaces** — detect XML namespaces, edit prefix/URI bindings, and save them with named queries and backups.
+- **Clear with Undo** — clears only the current mode’s XML; the editor undo stack and an Undo toast preserve recovery.
+- **Single-case files** — export/import a mapping or query as JSON; import creates a new saved session.
 - **Theme toggle, column collapse, status bar with cursor position, help modal, responsive layout.**
 
 ---
@@ -200,7 +206,7 @@ For more recipes (XPath empty results, lost session, console filtering), see **[
 
 ## Architecture & Dependencies (at a glance)
 
-Vanilla JavaScript, 19 modules, no module system, **no npm runtime dependencies**. Monaco Editor, pako, and fflate load from CDN; Saxon-JS is bundled locally in `lib/`.
+Vanilla JavaScript with a static Cloudflare Pages build. Monaco Editor, Lucide, and pako load from pinned CDNs; Saxon-JS, fflate, and the xmldom execution worker are bundled locally.
 
 | Component | Type | Purpose |
 |---|---|---|
@@ -217,7 +223,7 @@ Hosted on **Cloudflare Pages**, auto-deploys from `main`. CI (GitHub Actions) ru
 ## Security
 
 - **No backend, no telemetry** — the app is static HTML + JS. Your XML, XSLT, headers, properties, and XPath expressions never leave your browser. The deployed site uses anonymous, cookie-less GoatCounter pageview pings only.
-- **Zero runtime npm dependencies** — Monaco / Lucide / pako load from CDN at pinned versions; Saxon-JS is bundled locally. Dev tools (Playwright, Vite, http-server) never ship.
+- **Local runtime libraries** — fflate supports workspace backups; @xmldom/xmldom supplies the XML DOM in the browser worker. Monaco / Lucide / pako load from pinned CDNs; Saxon-JS is bundled locally. Build and test tools do not ship.
 - **Continuous scanning** — every push and PR is analysed by [CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) (`security-and-quality` query suite); [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) scores repo practices weekly; Dependabot tracks dev-deps and GitHub Actions.
 - **Auditable** — full source under AGPL-3.0; the deployed bundle is reproducible from this repo via `npm run build`.
 - **Reporting** — see [SECURITY.md](SECURITY.md) for the policy, or open a private [GitHub Security Advisory](https://github.com/linusdevx/XSLTDebugX/security/advisories/new).

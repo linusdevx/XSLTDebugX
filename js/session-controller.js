@@ -38,11 +38,14 @@
 
     resetSourceMetadata(type) {
       this.setSourceMetadata(type, {});
+      if (type === 'xpath' && typeof renderXPathNamespaces === 'function') renderXPathNamespaces();
     }
 
     _applySource(type, source) {
       if (!source) return;
+      if (typeof cancelTransform === 'function') cancelTransform(true);
       this.setSourceMetadata(type, source);
+      if (type === 'xpath' && typeof renderXPathNamespaces === 'function') renderXPathNamespaces();
       if (type === 'xslt') {
         setRuntimeProfile(source.runtimeProfile, { save: false, log: false });
         _withSuppress(['save', 'validation'], () => xmlModelXslt?.setValue(source.xml ?? ''));

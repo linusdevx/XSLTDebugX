@@ -1,5 +1,20 @@
 # XSLTDebugX improvement backlog
 
+## Workspace UI revamp — feature/ui-revamp
+
+- Rebuilt the shell with a session header and a separate command toolbar; runtime and workspace views are visible on desktop, with a session-menu overflow on small screens.
+- Introduced readable system UI typography, flatter panels, a restrained dark/light palette, a quiet status bar, larger touch controls, and visible session identity on phones.
+- Explorer collapses Output only when the editor width budget requires it, restores the previous view after widening, and honors explicit view changes.
+- Output shows last-run time, stale-input warnings, and failure/cancellation status while preserving the previous successful result.
+- XML Clear affects only the active mode. Pane clears use Monaco's undo stack and expose an Undo toast; session reset also offers guarded Undo recovery.
+- XPath namespace bindings can be detected from XML, edited, validated, and saved with queries, case files, and workspace backups.
+- Header/property rows show duplicate-name warnings and explain precedence. Console errors provide a jump-to-line action; panel search is available on demand.
+- Added example difficulty and output-type summaries, visible Save as, explicit XPath sharing guidance, and single-case JSON export/import as new sessions.
+- XSLT executes in a local cancellable worker using the bundled Saxon-JS engine and xmldom; CPI capture and streamed xsl:message are preserved. Runaway execution stops after a configurable limit (60 seconds by default).
+- Settings includes saved editor text sizes and execution time limits; Help and About explain the current tools and local workspace behavior. Editor toolbars use consistent Copy/Wrap/Open/Download groups with Clear separated. SAP Blue 7 anchors the preferred gradient shell; neutral editor surfaces stay distinct. Editor panes use a single narrow resize gutter.
+- Production packaging includes the worker, both UI stylesheets, and the XML DOM dependency license. Main and the deployed dev branch are not modified by this branch.
+- Validation: production build and whitespace checks pass. The broad run passed 186 of 189 checks; the failed transform timing and phone Explorer cases were corrected and passed targeted rechecks. All 31 targeted workflow checks pass, with desktop/phone screenshots in both themes. All 10 final motion, dialog, toolbar, and responsive checks also pass.
+
 This file is the handoff for future implementation work. The local-first workspace upgrade is complete; its design decisions and detailed acceptance checklist live in [`docs/upgrade-review/IMPLEMENTATION_CHECKLIST.md`](docs/upgrade-review/IMPLEMENTATION_CHECKLIST.md).
 
 ## Working rules

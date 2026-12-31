@@ -12,7 +12,9 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
-    "test:e2e:headed": "playwright test --headed --project=chromium"
+    "test:e2e:headed": "playwright test --headed --project=chromium",
+    "preserve": "node scripts/build-worker.mjs",
+    "prebuild": "node scripts/build-worker.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -21,6 +23,7 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
     "fflate": "^0.8.4"
   }
 }

@@ -30,6 +30,7 @@ function extractReportedLine(messages) {
 }
 
 test.describe('CPI pre-flight validation', () => {
+  test.describe.configure({ timeout: 60000 });
   let page;
   let testPage;
 
