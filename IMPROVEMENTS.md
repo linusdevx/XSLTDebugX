@@ -403,3 +403,14 @@ This file is the handoff for future implementation work. The local-first workspa
 
 - Reviewed editor syntax, XML/XSLT tokens, console levels, filters, timestamps, and supporting labels in dark and light themes.
 - Increased dark-theme secondary contrast, made inactive console filters recognizable, strengthened light-theme warning contrast, and improved Monaco line-number readability in both themes.
+
+## Pane collapse and expansion follow-up
+
+- Saved widths are normalized across expanded panes using actual workspace space after Explorer, collapsed tabs, and gutters are accounted for.
+- Resize gutters are hidden when either adjacent pane is collapsed.
+- Widths refresh after Explorer/window size changes and automatic Output reveal. Desktop custom widths are cleared on phones.
+- Resizing visible panes preserves weights for hidden panes, and Input collapse state is independent between XSLT and XPath.
+- Double-click and Settings resets invalidate pending resize writes, and layout restoration does not interrupt active pane resizing.
+- Dedicated regression coverage exercises focus views, individual collapse/expand, automatic reveal, stored widths, mode isolation, and phone transitions.
+
+- Validation: all 13 pane-collapse, saved-width, responsive, and double-click reset checks pass; the 13 mode-switching checks also passed during this fix. Production build and whitespace checks pass.

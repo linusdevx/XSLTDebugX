@@ -444,6 +444,8 @@ async function runTransform() {
       const colRight = document.getElementById('colRight');
       if (colRight?.classList.contains('collapsed')) {
         colRight.classList.remove('collapsed');
+        syncWorkspaceViewButtons();
+        void restorePaneLayout();
         _layoutAfterTransition(colRight, 400);
       }
 

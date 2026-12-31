@@ -39,3 +39,9 @@ Editor spacing uses one 5-pixel resize gutter with no extra flex gap. Workspace 
 Pane and console transitions use 180 ms easing without overshoot. Mode selection uses 160 ms, dialogs enter with a short 6-pixel fade, and menus use a 120 ms fade. The running logo pulse and first-click ripple were removed. Reduced-motion preferences disable decorative CSS motion and smooth editor/pane scrolling.
 
 Final verification: production build and whitespace checks pass; 31 targeted workflow checks and 10 final motion/dialog/responsive checks pass. The earlier broad run passed 186 of 189 tests; its three failing timing/mobile checks were corrected and passed targeted rechecks.
+
+## Pane collapse and expansion
+
+Saved pane ratios are applied only to expanded panes. The available width is measured from the workspace after subtracting Explorer, collapsed tabs, gutters, and margins. Ratios are recomputed after view and window changes, and desktop sizing is cleared on phones. The resize gutter is available only when both adjacent panes are expanded. Automatic Output reveal uses the same layout calculation as manual expansion.
+
+Double-clicking a gutter or resetting layout from Settings invalidates pending resize saves, so an older pointer-up operation cannot overwrite the reset. Layout restoration also waits until active resizing has finished.

@@ -9,8 +9,8 @@ class ModeManager {
     };
 
     this.columnStates = {
-      xslt: { centerCollapsed: false, rightCollapsed: false },
-      xpath: { centerCollapsed: true, rightCollapsed: false }
+      xslt: { leftCollapsed: false, centerCollapsed: false, rightCollapsed: false },
+      xpath: { leftCollapsed: false, centerCollapsed: true, rightCollapsed: false }
     };
   }
 
@@ -112,9 +112,11 @@ class ModeManager {
   }
 
   saveColumnState() {
+    const colLeft = document.getElementById('colLeft');
     const colCenter = document.getElementById('colCenter');
     const colRight = document.getElementById('colRight');
     const state = this.columnStates[this.mode.toLowerCase()];
+    if (colLeft) state.leftCollapsed = colLeft.classList.contains('collapsed');
     if (colCenter) state.centerCollapsed = colCenter.classList.contains('collapsed');
     if (colRight) state.rightCollapsed = colRight.classList.contains('collapsed');
   }
@@ -124,6 +126,7 @@ class ModeManager {
     if (!colCenter) return;
 
     const state = this.columnStates[this.mode.toLowerCase()];
+    document.getElementById('colLeft')?.classList.toggle('collapsed', Boolean(state.leftCollapsed));
     if (state.centerCollapsed) colCenter.classList.add('collapsed');
     else colCenter.classList.remove('collapsed');
 

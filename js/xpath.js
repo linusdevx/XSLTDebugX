@@ -413,6 +413,8 @@ function runXPath() {
   const colRight = document.getElementById('colRight');
   if (colRight?.classList.contains('collapsed')) {
     colRight.classList.remove('collapsed');
+    syncWorkspaceViewButtons();
+    void restorePaneLayout();
     setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 250);
   }
 

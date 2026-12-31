@@ -111,6 +111,7 @@ function toggleExplorer(force, { persist = true } = {}) {
   document.body.classList.toggle('explorer-open', open);
   syncExplorerPaneLayout(open);
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
+  if (typeof restorePaneLayout === 'function') void restorePaneLayout();
   if (persist) void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
   if (open) {
     void refreshExplorer();
@@ -892,6 +893,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     new ResizeObserver(entries => {
       if (window.innerWidth < 900 || !explorer.classList.contains('open')) return;
       syncExplorerPaneLayout(true);
+      void restorePaneLayout();
       const width = Math.round(entries[0].target.getBoundingClientRect().width);
       if (width < 220 || width > 360) return;
       clearTimeout(explorerResizeTimer);

@@ -1,6 +1,8 @@
 // Constrained pane resizing. Pane order remains Input → Transform → Output.
 
 let paneResizeState = null;
+let paneLayoutGeneration = 0;
+let paneResizeGeneration = 0;
 
 function paneLayoutModeKey() {
   return modeManager.isXpath ? 'xpath' : 'xslt';
@@ -19,33 +21,52 @@ function updatePaneSplitters() {
   const primary = document.getElementById('paneSplitterPrimary');
   const secondary = document.getElementById('paneSplitterSecondary');
   if (!primary || !secondary) return;
-  primary.hidden = window.innerWidth < 900;
-  secondary.hidden = window.innerWidth < 900 || modeManager.isXpath || document.getElementById('colRight')?.classList.contains('collapsed');
+  const hiddenPair = splitter => panePairFor(splitter).some(pane => !pane || pane.classList.contains('collapsed') || getComputedStyle(pane).display === 'none');
+  primary.hidden = window.innerWidth < 900 || hiddenPair(primary);
+  secondary.hidden = window.innerWidth < 900 || modeManager.isXpath || hiddenPair(secondary);
   primary.setAttribute('aria-label', modeManager.isXpath ? 'Resize XPath input and results panes' : 'Resize input and XSLT panes');
 }
 
 function applyPaneLayout(layout) {
   const workspace = document.querySelector('.workspace');
-  if (!workspace || !layout || window.innerWidth < 900) return;
-  const mode = paneLayoutModeKey();
-  const visibleIds = mode === 'xpath'
-    ? ['colLeft', 'colRight']
-    : document.getElementById('colRight')?.classList.contains('collapsed')
-      ? ['colLeft', 'colCenter']
-      : ['colLeft', 'colCenter', 'colRight'];
-  const ratios = visibleIds.map(id => Number(layout[id]) || 0);
-  const total = ratios.reduce((sum, value) => sum + value, 0);
-  if (total <= 0) return;
-  const available = visibleIds.reduce((sum, id) => sum + (document.getElementById(id)?.getBoundingClientRect().width ?? 0), 0) || workspace.getBoundingClientRect().width || workspace.offsetWidth;
   resetPaneLayoutStyles();
+  if (!workspace || !layout || window.innerWidth < 900) return;
+  updatePaneSplitters();
+  const candidates = modeManager.isXpath ? ['colLeft', 'colRight'] : ['colLeft', 'colCenter', 'colRight'];
+  const visibleIds = candidates.filter(id => !document.getElementById(id).classList.contains('collapsed'));
+  if (!visibleIds.length) return;
+  const savedWeights = candidates.map(id => Number(layout[id])).filter(value => Number.isFinite(value) && value > 0);
+  const fallback = savedWeights.reduce((sum, value) => sum + value, 0) / savedWeights.length || 1;
+  const ratios = visibleIds.map(id => Number(layout[id]) > 0 ? Number(layout[id]) : fallback);
+  const total = ratios.reduce((sum, value) => sum + value, 0);
+  const style = getComputedStyle(workspace);
+  const participants = [...workspace.children].filter(child => {
+    const css = getComputedStyle(child);
+    return !child.hidden && css.display !== 'none' && !['absolute', 'fixed'].includes(css.position);
+  });
+  let occupied = 0;
+  participants.forEach(child => {
+    const css = getComputedStyle(child);
+    occupied += (parseFloat(css.marginLeft) || 0) + (parseFloat(css.marginRight) || 0);
+    if (!visibleIds.includes(child.id)) {
+      const collapsedWidth = child.classList.contains('collapsed') ? parseFloat(css.maxWidth) : NaN;
+      occupied += Number.isFinite(collapsedWidth) ? collapsedWidth : child.getBoundingClientRect().width;
+    }
+  });
+  const gaps = (parseFloat(style.columnGap) || 0) * Math.max(0, participants.length - 1);
+  const available = Math.max(0, workspace.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0) - occupied - gaps);
   workspace.classList.add('custom-pane-layout');
-  visibleIds.forEach((id, index) => workspace.style.setProperty(`--${id}-basis`, `${(ratios[index] / total) * available}px`));
+  visibleIds.forEach((id, index) => workspace.style.setProperty('--' + id + '-basis', (ratios[index] / total) * available + 'px'));
 }
 
 async function restorePaneLayout() {
+  if (paneResizeState) return;
+  const generation = ++paneLayoutGeneration;
+  const mode = paneLayoutModeKey();
   updatePaneSplitters();
-  const layout = await workspaceStore.getSetting(`paneLayout:${paneLayoutModeKey()}`, null).catch(() => null);
-  if (layout) applyPaneLayout(layout);
+  const layout = window.innerWidth < 900 ? null : await workspaceStore.getSetting('paneLayout:' + mode, null).catch(() => null);
+  if (generation !== paneLayoutGeneration || mode !== paneLayoutModeKey()) return;
+  if (layout && window.innerWidth >= 900) applyPaneLayout(layout);
   else resetPaneLayoutStyles();
   setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 50);
 }
@@ -58,12 +79,20 @@ function resetPaneLayoutStyles() {
 }
 
 async function resetPaneLayout() {
+  paneResizeGeneration++;
+  paneLayoutGeneration++;
+  paneResizeState = null;
+  document.body.classList.remove('resizing-panes');
   resetPaneLayoutStyles();
   await workspaceStore.setSetting(`paneLayout:${paneLayoutModeKey()}`, null).catch(() => {});
   setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 50);
 }
 
 async function resetAllPaneLayouts() {
+  paneResizeGeneration++;
+  paneLayoutGeneration++;
+  paneResizeState = null;
+  document.body.classList.remove('resizing-panes');
   resetPaneLayoutStyles();
   try {
     await Promise.all([
@@ -84,6 +113,8 @@ function startPaneResize(event) {
   const [before, after] = panePairFor(splitter);
   if (!before || !after || before.classList.contains('collapsed') || after.classList.contains('collapsed')) return;
   event.preventDefault();
+  paneResizeGeneration++;
+  paneLayoutGeneration++;
   paneResizeState = {
     splitter, before, after,
     startX: event.clientX,
@@ -111,17 +142,22 @@ function movePaneResize(event) {
 
 async function endPaneResize() {
   if (!paneResizeState) return;
-  const workspace = document.querySelector('.workspace');
-  const visible = paneLayoutModeKey() === 'xpath'
-    ? ['colLeft', 'colRight']
-    : ['colLeft', 'colCenter', 'colRight'].filter(id => !document.getElementById(id)?.classList.contains('collapsed'));
-  const widths = Object.fromEntries(visible.map(id => [id, document.getElementById(id)?.getBoundingClientRect().width ?? 0]));
+  const generation = paneResizeGeneration;
+  const mode = paneLayoutModeKey();
+  const ids = mode === 'xpath' ? ['colLeft', 'colRight'] : ['colLeft', 'colCenter', 'colRight'];
+  const visible = ids.filter(id => !document.getElementById(id).classList.contains('collapsed'));
+  const widths = Object.fromEntries(visible.map(id => [id, document.getElementById(id).getBoundingClientRect().width]));
   const total = Object.values(widths).reduce((sum, value) => sum + value, 0);
-  const ratios = Object.fromEntries(Object.entries(widths).map(([id, width]) => [id, width / total]));
   paneResizeState = null;
   document.body.classList.remove('resizing-panes');
-  await workspaceStore.setSetting(`paneLayout:${paneLayoutModeKey()}`, ratios).catch(() => {});
-  applyPaneLayout(ratios);
+  if (total <= 0) return;
+  const previous = await workspaceStore.getSetting('paneLayout:' + mode, {}).catch(() => ({}));
+  if (generation !== paneResizeGeneration || mode !== paneLayoutModeKey()) return;
+  const weights = Object.fromEntries(ids.map(id => [id, Number(previous?.[id]) > 0 ? Number(previous[id]) : id === 'colCenter' ? 1.2 : 1]));
+  const visibleWeight = visible.reduce((sum, id) => sum + weights[id], 0);
+  visible.forEach(id => { weights[id] = widths[id] / total * visibleWeight; });
+  applyPaneLayout(weights);
+  await workspaceStore.setSetting('paneLayout:' + mode, weights).catch(error => logError('Could not save pane widths', error));
 }
 
 function keyboardPaneResize(event) {
@@ -129,6 +165,8 @@ function keyboardPaneResize(event) {
   const [before, after] = panePairFor(event.currentTarget);
   if (!before || !after || before.classList.contains('collapsed') || after.classList.contains('collapsed')) return;
   event.preventDefault();
+  paneResizeGeneration++;
+  paneLayoutGeneration++;
   const step = event.shiftKey ? 40 : 16;
   paneResizeState = {
     splitter: event.currentTarget, before, after, startX: 0,
@@ -149,5 +187,5 @@ document.addEventListener('DOMContentLoaded', () => {
     splitter.addEventListener('keydown', keyboardPaneResize);
   });
   void restorePaneLayout();
-  window.addEventListener('resize', updatePaneSplitters);
+  window.addEventListener('resize', () => { updatePaneSplitters(); void restorePaneLayout(); });
 });
