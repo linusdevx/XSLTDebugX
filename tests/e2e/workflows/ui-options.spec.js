@@ -95,3 +95,24 @@ test('reduced-motion preference keeps mode, pane and dialog navigation immediate
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Help', exact: true })).toBeHidden();
 });
+
+test('footer save feedback stays fully visible without a version badge', async ({ page }) => {
+  test.setTimeout(60000);
+  for (const width of [1600, 960, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(({ theme, width }) => {
+        setWorkspaceTheme(theme);
+        eds.xml.setValue('<saved width="' + width + '" theme="' + theme + '"/>');
+        scheduleSave();
+      }, { theme, width });
+      const text = page.locator('#savedIndicatorText');
+      await expect(text).toHaveText('Saved locally');
+      await expect(text).toBeVisible();
+      await expect(text).toBeInViewport();
+      expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await expect(page.locator('.stat-version-btn')).toHaveCount(0);
+      await expect(page.locator('#buildInfo')).toBeHidden();
+    }
+  }
+});

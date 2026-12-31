@@ -414,3 +414,10 @@ This file is the handoff for future implementation work. The local-first workspa
 - Dedicated regression coverage exercises focus views, individual collapse/expand, automatic reveal, stored widths, mode isolation, and phone transitions.
 
 - Validation: all 13 pane-collapse, saved-width, responsive, and double-click reset checks pass; the 13 mode-switching checks also passed during this fix. Production build and whitespace checks pass.
+
+## Footer save feedback
+
+- Moved local save feedback beside Ready, gave it high-contrast text and a state-colored dot, and protected it from narrow-screen footer overflow.
+- Removed the visible product version from the footer and About while retaining hidden build metadata for About and backups.
+- Added a regression check for full save-label visibility in both themes at desktop, intermediate, and phone widths.
+- Validation: production build, whitespace checks, and all three save-state/persistence regression checks pass.

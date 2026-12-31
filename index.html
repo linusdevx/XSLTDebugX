@@ -909,7 +909,7 @@
     </div>
     <div class="share-modal-body about-body">
       <div class="about-meta">
-        <div class="about-version"><strong>XSLTDebugX 1.0.0</strong> &nbsp;<span class="about-build" id="aboutBuildInfo">Local dev</span></div>
+        <div class="about-version"><strong>XSLTDebugX</strong> &nbsp;<span class="about-build" id="aboutBuildInfo">Local dev</span></div>
         <div class="about-author">
           Built by
           <a href="https://www.linkedin.com/in/sunilph/" target="_blank" rel="noopener" class="about-author-link">
@@ -961,17 +961,18 @@
     <div class="stat-dot ok" id="statDot"></div>
     <span id="statTxt">Ready</span>
   </div>
-  <div class="stat">Saxon-JS 2.x · XSLT 3.0 Engine</div>
+  <div id="savedIndicator" class="saved-indicator" title="Local save state" aria-live="polite">
+    <svg width="7" height="7" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="3.5"/></svg><span id="savedIndicatorText">Saved locally</span>
+    <button type="button" id="saveIndicatorAction" hidden onclick="handleSaveIndicatorAction(event)">Retry</button>
+  </div>
+  <div class="stat" id="engineStatus">Saxon-JS 2.x · XSLT 3.0 Engine</div>
   <div class="stat stat-cursor" id="statCursor" title="Cursor position · document size"></div>
   <div class="stat-mode" id="statMode" title="Current editor mode">
     <span class="mode-pill mode-xslt" id="modePill">XSLT</span>
   </div>
   <div class="stat" id="runtimeProfileStatus" title="Current XSLT runtime profile">Cloud Integration</div>
   <div class="stat-spacer"></div>
-  <div id="savedIndicator" class="saved-indicator" title="Local save state" aria-live="polite">
-    <svg width="7" height="7" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="3.5"/></svg><span id="savedIndicatorText">Saved locally</span>
-    <button type="button" id="saveIndicatorAction" hidden onclick="handleSaveIndicatorAction(event)">Retry</button>
-  </div>
+
   <div class="stat stat-github-link">
     <a href="https://www.linkedin.com/in/sunilph/" target="_blank" rel="noopener" class="stat-link" aria-label="Sunil Pharswan on LinkedIn" title="Sunil Pharswan on LinkedIn">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
@@ -980,7 +981,7 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
     </a>
   </div>
-  <button type="button" class="stat stat-version-btn" onclick="openAboutDialog()" title="About XSLTDebugX">v1.0.0 · <span id="buildInfo" data-placeholder="true">__BUILD_INFO__</span></button>
+  <span id="buildInfo" data-placeholder="true" hidden>__BUILD_INFO__</span>
   <div class="stat tm-notice" title="SAP® and SAP Integration Suite are registered trademarks of SAP SE. This tool is not affiliated with or endorsed by SAP SE.">Not affiliated with SAP SE</div>
 </footer>
 

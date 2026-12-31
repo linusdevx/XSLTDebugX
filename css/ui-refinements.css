@@ -331,3 +331,30 @@ body.running .logo-mark .logo-mark-arrow { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Save feedback stays readable and reachable in the blue status rail. */
+.status-bar { gap: 10px; }
+.status-bar > .stat:first-child { min-width: 0; max-width: 180px; flex-shrink: 1; }
+#statTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-bar #savedIndicator {
+  color: #ffffff;
+  opacity: 1;
+  flex: 0 1 auto;
+  max-width: 240px;
+  min-width: 0;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(0, 20, 74, .3);
+  white-space: nowrap;
+}
+#savedIndicatorText { overflow: hidden; text-overflow: ellipsis; }
+#savedIndicator svg { color: #a7f3d0; flex-shrink: 0; }
+#savedIndicator.saving svg { color: #d1efff; }
+#savedIndicator.failed svg, #savedIndicator.conflict svg { color: #fda4af; }
+#savedIndicator.temporary svg { color: #ffffff; }
+#savedIndicator #saveIndicatorAction { color: #ffffff; flex-shrink: 0; }
+@media (max-width: 1100px) { #engineStatus { display: none; } }
+@media (max-width: 767px) {
+  .status-bar #savedIndicator { max-width: 52vw; }
+  .status-bar #runtimeProfileStatus { display: none; }
+}
