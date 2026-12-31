@@ -204,10 +204,11 @@ runTransform() [transform.js]
    - Cancel or the configured time limit terminates the worker
     ↓
 7. Detect output language for highlighting and download names
-   - Preserve the processor's original XML/JSON/text serialization
+   - Automatically pretty-print XML with the content-preserving formatter
+   - Preserve the processor's original JSON/text serialization
     ↓
 8. Render output
-   - eds.out.setValue(output)
+   - eds.out.setValue(displayValue); Copy/Download use this displayed value
    - renderOutputKV(headers, properties)
    - For CPI: show cpiCaptured values first, then headers/properties
    - Mark the result stale if source, runtime, or CPI inputs changed during execution
@@ -495,18 +496,18 @@ modeManager.setMode('XPATH');
 
 ```javascript
 // Original XSLT
-<xsl:stylesheet xmlns:cpi="http://example.org/cpi">
+<xsl:stylesheet xmlns:cpi="http://sap.com/it/">
   <xsl:call-template name="set-header">
     <xsl:with-param name="h1" select="cpi:setHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
 
 // Rewritten XSLT
-<xsl:stylesheet xmlns:js="http://saxonica.com/ns/globalJS" exclude-result-prefixes="js">
+<xsl:stylesheet xmlns:cpi="http://sap.com/it/" xmlns:xdCpi="http://saxonica.com/ns/globalJS" exclude-result-prefixes="xdCpi">
   <xsl:call-template name="set-header">
-    <xsl:with-param name="h1" select="js:cpiSetHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
+    <xsl:with-param name="h1" select="xdCpi:cpiSetHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
 
 // JavaScript interceptor
-window.cpiSetHeader = (exchange, name, value) => {
-  cpiCaptured.headers[name] = value;
+self.cpiSetHeader = (exchange, name, value) => {
+  captured.headers[stringValue(name)] = stringValue(value);
   return '';
 };
 ```
@@ -522,14 +523,11 @@ window.cpiSetHeader = (exchange, name, value) => {
 _withSuppress(['save', 'validation'], () => xmlModelXslt?.setValue(source.xml ?? ''));
 _withSuppress(['save', 'validation'], () => eds.xslt?.setValue(source.xslt ?? ''));
 
-// Inside ModeManager.setup() before swapping the XML model:
-_suppressNextXmlChange = true;       // arm the flag for the model swap
-eds.xml.setModel(targetModel);       // synthetic onDidChangeModelContent fires
-// editor.js's listener checks _suppressNextXmlChange, skips validation,
-// and resets it — do NOT clear it here on the same line.
+// Model swaps can emit a synthetic content-change event:
+_withSuppress(['xmlChange'], () => eds.xml.setModel(targetModel));
 ```
 
-`_withSuppress` is one-shot: the flags auto-clear on the next `onDidChangeModelContent`, so exceptions can never leave them stuck at `true`.
+`_withSuppress` saves the previous flags and restores them in `finally`. Change listeners run synchronously during the callback; nesting and exceptions do not leave suppression flags stuck.
 
 **Why**: Prevents stale error markers and spurious save cycles after programmatic editor changes (loading examples, restoring sessions, clearing panes, format/minify).
 
@@ -697,7 +695,7 @@ Always guard Saxon calls with `if (!saxonReady)`. The locally bundled Saxon libr
 
 ### 4. CPI Rewriting Fragility
 
-`rewriteCPICalls()` in `transform.js` shifts error line numbers. Don't modify it without running the full CPI test suite (`npx playwright test --grep "CPI"`).
+`XSLTCore.rewriteCPICalls()` in `transform-core.js` modifies only the worker's transient stylesheet. Changes still require CPI regressions and best-effort error-line checks (`npx playwright test --grep "CPI"`).
 
 ### 5. Programmatic Editor Changes — `_withSuppress`
 
@@ -711,7 +709,7 @@ _withSuppress(['save', 'validation'], () => eds.xslt?.setValue(newContent));
 eds.xslt.setValue(newContent);
 ```
 
-`_withSuppress` is a one-shot suppressor: the flag clears automatically on the next `onDidChangeModelContent` event, so exceptions can't leave the flag stuck.
+`_withSuppress` restores previous flags in `finally`; synchronous model-change listeners observe the suppression during the callback.
 
 ### 6. IndexedDB Error Handling — `logError`
 

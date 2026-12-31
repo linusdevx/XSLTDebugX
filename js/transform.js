@@ -90,8 +90,8 @@ function updateXMLValidationBadge() {
   const badge = document.getElementById('xmlValidationBadge');
   if (!badge) return;
 
-  const xmlSrc = eds.xml?.getValue?.()?.trim();
-  if (!xmlSrc) {
+  const xmlSrc = eds.xml?.getValue?.() ?? '';
+  if (!xmlSrc.trim()) {
     badge.style.display = 'none';
     _lastValidatedXmlSrc = '';
     return;
@@ -401,11 +401,11 @@ async function runTransform() {
   document.body.classList.add('running');
 
   try {
-    const xmlSrc = eds.xml?.getValue()?.trim();
-    let xsltSrc  = eds.xslt?.getValue()?.trim();
+    const xmlSrc = eds.xml?.getValue() ?? '';
+    const xsltSrc = eds.xslt?.getValue() ?? '';
 
-    if (!xmlSrc)  { clog('XML Source is empty — add XML input first',       'warn'); setStatus('Ready', 'ok'); return; }
-    if (!xsltSrc) { clog('XSLT Stylesheet is empty — add a stylesheet first', 'warn'); setStatus('Ready', 'ok'); return; }
+    if (!xmlSrc.trim())  { clog('XML Source is empty — add XML input first',       'warn'); setStatus('Ready', 'ok'); return; }
+    if (!xsltSrc.trim()) { clog('XSLT Stylesheet is empty — add a stylesheet first', 'warn'); setStatus('Ready', 'ok'); return; }
 
     setStatus('Validating…', 'busy');
     if (!preflight(xmlSrc, xsltSrc)) { finishOutputFailure('Validation failed'); return; }
@@ -431,9 +431,12 @@ async function runTransform() {
       // Detect output language from content (CPI-relevant: XML, JSON, plain text/CSV/fixed).
       const _trimmed = output.trimStart();
       let _outLang = 'plaintext';
-      const _outValue = output;
+      let _outValue = output;
       if (_trimmed.startsWith('<')) {
         _outLang  = 'xml';
+        // Format element-only XML for readability without rewriting mixed
+        // content, leaf text, CDATA, or xml:space="preserve" regions.
+        _outValue = prettyXML(output);
       } else if (_trimmed.startsWith('{') || _trimmed.startsWith('[')) {
         try { JSON.parse(_trimmed); _outLang = 'json'; } catch (_) { /* not valid JSON, treat as plaintext */ }
       }
@@ -482,7 +485,7 @@ async function runTransform() {
       clog(`Transform complete in ${elapsed} ms · output: ${_outLang.toUpperCase()} ✓`, 'success');
       setStatus(`Done · ${elapsed} ms`, 'ok');
       finishOutputRun(elapsed);
-      if (xmlSrc !== eds.xml.getValue().trim() || originalStylesheet !== eds.xslt.getValue().trim() || cpiRuntime !== isCpiRuntimeProfile() || JSON.stringify(capturedInputs) !== JSON.stringify({ headers: kvData.headers, properties: kvData.properties })) markOutputStale();
+      if (xmlSrc !== eds.xml.getValue() || originalStylesheet !== eds.xslt.getValue() || cpiRuntime !== isCpiRuntimeProfile() || JSON.stringify(capturedInputs) !== JSON.stringify({ headers: kvData.headers, properties: kvData.properties })) markOutputStale();
       syncWorkspaceViewButtons();
       const colRight = document.getElementById('colRight');
       if (colRight?.classList.contains('collapsed')) {
@@ -514,25 +517,22 @@ async function runTransform() {
         //      XPath errors where Saxon's xsltModule points to its own
         //      xpath.xsl but the message contains the user's expression.
         //   3. Bare line-number parse from the message string — last resort.
-        const originalXslt = eds.xslt?.getValue() ?? '';
-        const saxonLine    = parseSaxonErrorLine(fullMsg);
+        const originalXslt = originalStylesheet;
+        // Saxon's stylesheet-text compilation strips leading whitespace even
+        // when the worker receives the original source. Restore its line offset.
+        const leadingWhitespace = originalXslt.match(/^\s*/)[0];
+        const lineOffset = (leadingWhitespace.match(/\r\n|\r|\n/g) || []).length;
+        const reportedLine = parseSaxonErrorLine(fullMsg);
+        const saxonLine = reportedLine === null ? null : reportedLine + lineOffset;
         const _structured  = extractSaxonErrorLine(err);
         let errLine =
-          _structured?.line ||
+          (_structured ? _structured.line + lineOffset : null) ||
           findXPathExpressionLine(fullMsg, originalXslt, saxonLine, 0) ||
           (saxonLine !== null ? saxonLine : null);
 
-        // Saxon-JS attributes runtime errors to the enclosing template's
-        // start line, not the failing instruction. When that's the source of
-        // the line number, append a hint so users know to scan downward.
-        const isTemplateLevel = _structured?.kind === 'runtime-template';
-
-        // Saxon's runtime line can fall on a multi-line element's continuation
-        // (e.g. an xmlns: declaration on its own line). Nudge to the next
-        // <xsl:…> element so the marker lands on something instruction-shaped.
-        if (isTemplateLevel && errLine) {
-          errLine = nudgeToNextXslElement(originalXslt, errLine);
-        }
+        // Saxon-JS runtime metadata can identify a nearby instruction or
+        // closing tag. Keep its reported location and label it approximate.
+        const isApproximateRuntime = _structured?.kind === 'runtime-template';
 
         // Strip Saxon's "on line N in /NoStylesheetBaseURI" location prefix
         // from the displayed message — line is shown separately.
@@ -544,8 +544,8 @@ async function runTransform() {
         if (errLine) {
           clog(`[Saxon] line ${errLine}: ${cleanMsg}`, 'error');
           xsltDecorations = markErrorLine(eds.xslt, errLine, cleanMsg, xsltDecorations);
-          const trail = isTemplateLevel
-            ? `↳ highlighted in XSLT editor at line ${errLine} (enclosing template — Saxon-JS does not pinpoint runtime-error instructions; scan downward)`
+          const trail = isApproximateRuntime
+            ? `↳ highlighted in XSLT editor at line ${errLine} (approximate Saxon-JS runtime location; inspect nearby instructions)`
             : `↳ highlighted in XSLT editor at line ${errLine}`;
           clog(trail, 'info');
         } else {

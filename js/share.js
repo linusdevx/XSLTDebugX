@@ -129,6 +129,9 @@ function validateSharePayload(data) {
 
 function applyShareData(data) {
   if (!data) return;
+  cancelTransform(true);
+  _resetOutputPane('xml', 'output.xml');
+  renderOutputKV({}, {});
   sessionController?.setSourceMetadata('xslt', { runOptions: {} });
 
   // Share is always XSLT context — switch the receiver if needed.

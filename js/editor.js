@@ -682,8 +682,8 @@ require(['vs/editor/editor.main'], () => {
 
 
   function runXsltValidation() {
-    const src = eds.xslt.getValue().trim();
-    if (!src) { clearAllMarkers(); return; }
+    const src = eds.xslt.getValue();
+    if (!src.trim()) { clearAllMarkers(); return; }
     const result = validateXML(src);
     if (!result.ok) {
       xsltDecorations = markErrorLine(eds.xslt, result.line, result.message, xsltDecorations);
@@ -696,8 +696,8 @@ require(['vs/editor/editor.main'], () => {
   }
 
   function runXmlValidation() {
-    const src = eds.xml.getValue().trim();
-    if (!src) {
+    const src = eds.xml.getValue();
+    if (!src.trim()) {
       monaco.editor.setModelMarkers(eds.xml.getModel(), 'xsltdebugx', []);
       if (xmlDecorations) { xmlDecorations.clear(); xmlDecorations = null; }
       const current = document.getElementById('statTxt')?.textContent ?? '';

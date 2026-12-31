@@ -42,6 +42,8 @@ For general XML transformation work, select **Standard** in the runtime switcher
 
 The runtime profile belongs to the XSLT case. Switching to Standard preserves your Cloud Integration inputs; switching back restores the Cloud Integration panels. Debugging uses logs and output inspection; template stepping and variable breakpoints are not available.
 
+XML output is automatically pretty-printed after each successful run, preserving mixed content, CDATA, and `xml:space`. JSON and text keep the processor's serialization. Copy and Download use the displayed output.
+
 ## XPath 3.1 Mode
 
 Choose **XPath** to evaluate expressions against XML without running a stylesheet. XPath mode is independent of the XSLT runtime profile.
@@ -196,7 +198,7 @@ Vanilla JavaScript, no application framework, with a Vite + esbuild production b
 | Lucide Icons | Pinned jsDelivr CDN | UI icons |
 | pako | Pinned cdnjs CDN | Share-URL compression |
 | @xmldom/xmldom | npm dependency; bundled in the execution worker | XML DOM for worker execution |
-| fflate | npm dependency; copied to `lib/fflate.js` in production | Workspace ZIP backups |
+| fflate | npm dependency; fingerprinted as `lib/fflate.<hash>.js` in production | Workspace ZIP backups |
 | Playwright, http-server, Vite, esbuild | Development dependencies | Tests, local serving, production build |
 
 The production site deploys from main; GitHub Actions runs Playwright against the production build for pushes and PRs targeting main and dev. See [Architecture](.github/docs/ARCHITECTURE.md) and [Testing](.github/docs/TESTING.md).

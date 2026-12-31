@@ -1,6 +1,6 @@
 /**
  * Capture current-state screenshots for C2 visual evidence.
- * Produces 12 PNGs: XSLT/XPath × dark/light × Explorer open/closed × 3 viewports.
+ * Produces 24 PNGs: XSLT/XPath × dark/light × Explorer open/closed × 3 viewports.
  *
  * Usage: node docs/upgrade-review/scripts/capture-current.mjs
  * Requires the dev server to be running on port 8000 (npm run serve).
@@ -35,16 +35,16 @@ async function capture() {
       for (const mode of MODES) {
         await page.goto(BASE, { waitUntil: 'networkidle' });
         await page.waitForSelector('.monaco-editor', { timeout: 15000 });
+        await page.evaluate(async () => { await window.initialSessionRestore; });
 
         // Set theme
         await page.evaluate(t => setWorkspaceTheme(t), theme);
         await page.waitForTimeout(200);
 
         // Set mode
-        if (mode === 'xpath') {
-          await page.locator('#modeBtnXpath').click();
-          await page.waitForTimeout(300);
-        }
+        await page.locator(mode === 'xpath' ? '#modeBtnXpath' : '#modeBtnXslt').click();
+        await page.waitForFunction(expected => modeManager.isMode(expected), mode.toUpperCase());
+        await page.waitForTimeout(300);
 
         // Explorer OPEN
         await page.evaluate(() => { if (!document.getElementById('workspaceExplorer')?.classList.contains('open')) toggleExplorer(true); });

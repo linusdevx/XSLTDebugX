@@ -100,12 +100,10 @@ function _cleanDomParserMessage(text) {
 //                               Returns kind='compile' — line is at or near
 //                               the offending element.
 //   "NoStylesheetBaseURI"     → runtime error in the user's stylesheet.
-//                               xsltLineNr is the line of the enclosing
-//                               <xsl:template> — Saxon-JS does not track
-//                               per-instruction lines for runtime errors,
-//                               so this is the closest anchor available.
-//                               Returns kind='runtime-template' so callers
-//                               can warn that the marker is template-level.
+//                               xsltLineNr may identify a nearby instruction
+//                               or closing tag rather than the exact failure.
+//                               The legacy kind='runtime-template' lets
+//                               callers label this location approximate.
 //   "xpath.xsl" or other      → static XPath error with location embedded
 //                               in the message itself (handled by
 //                               parseSaxonErrorLine + findXPathExpressionLine).
@@ -159,14 +157,8 @@ function _findLineOf(src, needle) {
   return null;
 }
 
-// Saxon-JS reports runtime errors against the enclosing template's start —
-// but in stylesheets where <xsl:template> or <xsl:stylesheet> spans several
-// lines (namespace declarations on their own lines, multi-line attributes),
-// xsltLineNr can land on a non-instruction line like a bare xmlns: declaration.
-// Nudge the marker forward to the first line whose first non-whitespace
-// content begins with "<xsl:" — typically the template/instruction the user
-// expects. Search is forward-only and bounded, falling back to the original
-// line if nothing better is found within the window.
+// Legacy bounded source-search helper. Runtime error rendering retains the
+// engine's reported line and labels it approximate instead of nudging it.
 function nudgeToNextXslElement(src, startLine) {
   if (!src || !Number.isFinite(startLine) || startLine < 1) return startLine;
   const lines = src.split('\n');
@@ -427,8 +419,9 @@ function preflight(xmlSrc, xsltSrc) {
     ok = false;
   }
 
-  // CPI structural validation — only if XSLT is well-formed.
-  if (xsltResult.ok) {
+  // Standard XSLT may define its own functions using the cpi prefix.
+  // Apply SAP signatures only in the Cloud Integration runtime.
+  if (xsltResult.ok && isCpiRuntimeProfile()) {
     const cpi = validateCPIStructure(xsltSrc);
     cpi.warnings.forEach(w => {
       const where = w.line ? ` (line ${w.line})` : '';

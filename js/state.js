@@ -146,16 +146,25 @@ function clog(msg, type = 'info') {
   line.innerHTML = `<span class="ts">${ts}</span><i data-lucide="${iconName}" width="11" height="11" class="log-type-icon"></i><span class="msg">${escHtml(msg)}</span>`;
   const location = msg.match(/(?:at |on )?line (\d+)/i);
   if (type === 'error' && location) {
+    const originMode = modeManager.mode;
+    const originType = originMode.toLowerCase();
+    const editor = /^\[XML\]/i.test(msg) || /XML error/i.test(msg) || originMode === 'XPATH' ? eds.xml : eds.xslt;
+    const model = editor?.getModel();
+    const sessionId = sessionController?.activeSessions[originType]?.id ?? null;
+    const temporaryTitle = sessionController?.getTemporaryTitle(originType);
     const jump = document.createElement('button');
     jump.className = 'console-jump';
     jump.textContent = 'Go to line ' + location[1];
     jump.onclick = () => {
-      const editor = /XML error/i.test(msg) || modeManager.isXpath ? eds.xml : eds.xslt;
-      if (!editor) return;
+      if (!editor || !model || model.isDisposed() ||
+          (sessionController?.activeSessions[originType]?.id ?? null) !== sessionId ||
+          sessionController?.getTemporaryTitle(originType) !== temporaryTitle) return;
+      if (!modeManager.setMode(originMode) || editor.getModel() !== model) return;
       setWorkspaceView('edit');
       if (window.innerWidth <= 767) focusMobilePane(editor === eds.xslt ? 'colCenter' : 'colLeft');
-      editor.revealLineInCenter(Number(location[1]));
-      editor.setPosition({ lineNumber: Number(location[1]), column: 1 });
+      const lineNumber = Math.max(1, Math.min(Number(location[1]), model.getLineCount()));
+      editor.revealLineInCenter(lineNumber);
+      editor.setPosition({ lineNumber, column: 1 });
       editor.focus();
     };
     line.appendChild(jump);

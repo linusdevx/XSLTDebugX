@@ -233,33 +233,33 @@ Note: the last transform output is **not** stored — it's recomputed on demand.
 3. **Open DevTools** (F12)
 4. **Edit a JavaScript file** in your editor (e.g., `js/transform.js`)
 5. **Refresh browser** (`Ctrl+R`)
-6. **See your changes immediately** (no build step!)
+6. **See main-thread source changes immediately**. If you edited `js/execution-worker.js` or `js/transform-core.js`, first run `node scripts/build-worker.mjs` and then reload.
 7. **Check DevTools Console** for any errors
 
 ### Example: Adding a New Helper Function
 
 ```javascript
-// js/transform.js
+// js/execution-worker.js
 
 // ════════════════════════════════════════════
 //  HELPERS
 // ════════════════════════════════════════════
 
 // Format a value for CPI parameter (copied from similar code)
-function _cpiStrVal(v) {
+function stringValue(v) {
   if (v == null) return '';
   if (typeof v === 'string' || typeof v === 'number') return String(v);
-  if (Array.isArray(v)) return v.map(_cpiStrVal).join('');
+  if (Array.isArray(v)) return v.map(stringValue).join('');
   if (v instanceof Node) return v.textContent ?? '';
   return String(v);
 }
 
-// Use it in runTransform()
+// Use it in the worker's per-run interceptor setup
 if (hasCPI) {
-  window.cpiSetHeader = (_exchange, name, value) => {
-    const nameStr = _cpiStrVal(name);
-    const valueStr = _cpiStrVal(value);
-    cpiCaptured.headers[nameStr] = valueStr;
+  self.cpiSetHeader = (_exchange, name, value) => {
+    const nameStr = stringValue(name);
+    const valueStr = stringValue(value);
+    captured.headers[nameStr] = valueStr;
     return '';
   };
 }
@@ -434,12 +434,12 @@ For transforms >500ms:
    <xsl:message>Processing <xsl:value-of select="count(//Record)"/> records...</xsl:message>
    ```
 
-2. **Enable "Show Spinner"** — Already enabled, min 300ms visible feedback
+2. **Watch the Run spinner and result duration** — the spinner is automatic; transforms use a cancellable worker with a configurable time limit in Settings.
 
 3. **Profile Saxon execution** — Use `performance.now()` in console:
    ```javascript
    const t0 = performance.now();
-   // ... trigger transform
+   await runTransform();
    const t1 = performance.now();
    console.log(`Transform took ${(t1 - t0).toFixed(1)}ms`);
    ```
@@ -460,13 +460,13 @@ XPath evaluation is generally fast, but large document selection can slow:
 
 ```javascript
 // Inspect live state
-window.eds              // { xml, xslt, out } Monaco instances
-window.kvData           // { headers: [...], properties: [...] }
-window.saxonReady       // true if Saxon-JS loaded
+eds                     // { xml, xslt, out } Monaco instances
+kvData                  // { headers: [...], properties: [...] }
+saxonReady              // true if Saxon-JS loaded
 window.modeManager      // { isXpath, setMode(), ... }
 window.sessionController// active session lifecycle
 window.workspaceStore   // IndexedDB adapter
-window.runtimeProfile   // 'cpi' | 'standard'
+runtimeProfile          // 'cpi' | 'standard'
 
 eds.xml.getValue()      // Current XML content
 eds.xslt.getValue()     // Current XSLT content
@@ -502,7 +502,7 @@ await new Promise(r => setTimeout(r, 2000));
 
 **"CPI headers not captured"**
 ```javascript
-console.log(window.kvData);         // Headers populated?
+console.log(kvData);                // Headers populated?
 console.log(modeManager.isXpath);  // Must be false — CPI is XSLT-only
 ```
 
@@ -529,8 +529,8 @@ console.log(JSON.stringify({
   xml: eds.xml.getValue(),
   xslt: eds.xslt.getValue(),
   mode: modeManager.isXpath ? 'XPATH' : 'XSLT',
-  kvData: window.kvData,
-  saxonReady: window.saxonReady
+  kvData,
+  saxonReady
 }, null, 2));
 ```
 
@@ -538,7 +538,7 @@ console.log(JSON.stringify({
 
 - **Pause on exception:** Console → ⚙️ → "Pause on exceptions"
 - **Local Overrides:** Sources → Overrides — edit files without reloading
-- **Useful breakpoints:** `runTransform()` in `transform.js`, `rewriteCPICalls()` in `transform.js`, `setMode()` in `mode-manager.js`
+- **Useful breakpoints:** `runTransform()` / `executeTransform()` in `transform.js`, `rewriteCPICalls()` in `transform-core.js`, and `setMode()` in `mode-manager.js`. Select the dedicated execution worker in DevTools to inspect CPI interceptors or Saxon's execution; regenerate the worker after editing its sources.
 
 ---
 

@@ -403,7 +403,7 @@ It runs on push and pull request to `dev` and `main`, and:
 
 - Uses **Node.js 24** with `npm ci`
 - Runs `npm run build` to produce `dist/`
-- Verifies the built bundle (asserts no raw `js/` script tags remain in `dist/index.html`)
+- Fails the build-verification step if raw `js/` or `./js/` script tags remain in `dist/index.html`
 - Installs Chromium via `npx playwright install chromium` (+ `install-deps`) — Playwright 1.66.1
 - Runs the suite against the production build with:
   ```bash
@@ -475,20 +475,6 @@ Edit `tests/fixtures/sample-data.js` to add new examples.
 
 ## Current Status
 
-✅ 178 tests passing (across 14 spec files, Playwright 1.66.1)
-- Smoke tests: 4/4
-- Mode switching: 13/13
-- Session management: 8/8
-- XPath evaluation: 7/7
-- XSLT transforms: 8/8
-- CPI simulation: 12/12
-- CPI validation: 11/11
-- Examples library: 14/14
-- Share URL: 9/9
-- KV search: 12/12
-- Workspace Explorer: 4/4
-- Runtime Profile: 2/2
-- Safe Ingress: 5/5
-- Accessibility: 3/3
+Use `npx playwright test --list` for the current inventory and the latest GitHub Actions run for the status of the exact commit being reviewed. The workflow listings above describe coverage rather than a fixed test count. Historical local validation is recorded in [FEATURE_VERIFICATION.md](../../docs/FEATURE_VERIFICATION.md).
 
-Last updated: December 2026
+For a local production check, stop any source server on port 8000 before using `TEST_SERVER=dist`. Playwright reuses an existing server outside CI, so an already-running source server would otherwise bypass the production bundle.

@@ -40,11 +40,11 @@ The static app uses local and CDN libraries, including npm runtime dependencies 
 | Monaco Editor | CDN (`cdn.jsdelivr.net`) at a pinned version | MIT |
 | Lucide Icons | CDN (`cdn.jsdelivr.net`) at a pinned version | ISC |
 | pako (share-URL compression) | CDN (`cdnjs.cloudflare.com`) at a pinned version | MIT |
-| fflate (ZIP backup compression) | Bundled locally in `lib/fflate.js` at a pinned version | MIT |
+| fflate (ZIP backup compression) | Bundled locally as `lib/fflate.<hash>.js` at a pinned version | MIT |
 | @xmldom/xmldom (worker XML DOM) | Bundled into the browser execution worker | MIT |
 | JetBrains Mono | Google Fonts | OFL-1.1 |
 
-`npm ci` installs fflate and @xmldom/xmldom plus development tools (Playwright, Vite, http-server, esbuild). The build copies fflate into dist/lib/fflate.js; development tools are not shipped as browser runtime libraries.
+`npm ci` installs fflate and @xmldom/xmldom plus development tools (Playwright, Vite, http-server, esbuild). The build fingerprints fflate in `dist/lib/` and distributes full fflate and xmldom license texts alongside the libraries; development tools are not shipped as browser runtime libraries.
 
 Self-hosting is supported. Remove the GoatCounter script to disable analytics; CDN/font requests remain unless those assets are also served locally and the content security policy is adjusted. Offline reload is not guaranteed. Follow your organization's rules for client material, browser storage, extensions, and sharing. See the [README privacy section](README.md#privacy-and-client-data).
 

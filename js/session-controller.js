@@ -264,6 +264,7 @@
     }
 
     beginTemporary(type, title = 'Temporary session') {
+      if (type === 'xslt' && typeof cancelTransform === 'function') cancelTransform(true);
       this.activeSessions[type] = null;
       this.pendingConflicts[type] = null;
       this.temporaryModes.add(type);

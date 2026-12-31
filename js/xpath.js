@@ -119,6 +119,7 @@ function _xpathHistoryNavigate(direction, input) {
     } else {
       clog(`ƒx  History ${_xpathHistoryCursor + 1}/${_xpathHistory.length}: ${_xpathHistory[_xpathHistoryCursor]}`, 'info');
     }
+    scheduleSave();
   }
 }
 
@@ -450,7 +451,7 @@ function runXPath() {
     return;
   }
 
-  const xmlSrc = eds.xml?.getValue()?.trim();
+  const xmlSrc = eds.xml?.getValue() ?? '';
 
   const colRight = document.getElementById('colRight');
   if (colRight?.classList.contains('collapsed')) {
@@ -462,7 +463,7 @@ function runXPath() {
 
   clearXPathHighlights();
 
-  if (!xmlSrc) {
+  if (!xmlSrc.trim()) {
     clog('ƒx  XML Source is empty — add XML input first', 'warn');
     _showXPathResults([], 'XML Source is empty — add XML input first', true);
     document.body.classList.remove('running');
@@ -738,6 +739,7 @@ function clearXPathInput() {
   if (input) { input.value = ''; input.style.height = 'auto'; _highlightXPath(''); input.focus(); }
   clearXPathResults();
   renderXPathHints(null);
+  scheduleSave();
 }
 
 function renderXPathHints(hints) {

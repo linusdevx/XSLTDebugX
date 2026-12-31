@@ -36,10 +36,18 @@ jobs:
         run: |
           echo "=== dist/ contents ==="
           ls -la dist/
+          if [ ! -s dist/index.html ]; then
+            echo "❌ FAIL: dist/index.html is missing or empty"
+            exit 1
+          fi
           echo "=== dist/index.html script tags ==="
           grep -E "script src|link rel" dist/index.html || echo "WARNING: no script/link tags found"
           echo "=== Confirming built app (no js/ tags in index.html) ==="
-          grep 'src="js/' dist/index.html && echo "❌ FAIL: raw js/ tags found — not built" || echo "✅ PASS: serving built bundle"
+          if grep -Eq "<script[^>]+src=[\"'](\./)?js/" dist/index.html; then
+            echo "❌ FAIL: raw js/ tags found — not built"
+            exit 1
+          fi
+          echo "✅ PASS: serving built bundle"
 
       - name: Install Playwright system dependencies
         run: npx playwright install-deps chromium

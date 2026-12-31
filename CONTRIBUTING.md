@@ -322,10 +322,10 @@ Attach screenshots, XSLT snippets, or XML samples if relevant.
 ## Maintenance (for Maintainers)
 
 **Before releasing:**
-1. Bump version in README.md
-2. Update CHANGELOG.md
-3. Run `example-validator` skill to ensure all 61 examples pass
-4. Test all examples in browser (click through each category)
+1. Bump the version in `package.json` and synchronize the lockfile with `npm install --package-lock-only`.
+2. Update relevant documentation and the release notes.
+3. Run `npm run build`, then the production E2E suite with `TEST_SERVER=dist npx playwright test --workers=4` (POSIX shells); PowerShell uses `$env:TEST_SERVER = 'dist'` before the test command. Stop any source server first so the tests serve the production build.
+4. Inspect the example workflows and any changed UI in the browser. The suite includes the complete examples and CPI audit checks.
 5. Create GitHub release with version tag
 6. Verify Cloudflare Pages deployment
 

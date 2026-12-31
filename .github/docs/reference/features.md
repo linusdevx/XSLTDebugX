@@ -73,9 +73,9 @@ applyTo:
 - **Overlay div**: `#xpathOverlay` positioned absolutely over textarea
 - **Token colors**: Functions (amber), attributes (lavender), strings (green), numbers (orange), operators (pink), variables (lavender), predicates (blue)
 
-### Expression History (localStorage)
+### Expression History (IndexedDB settings)
 - **_xpathHistory[]** → last 20 expressions (`xpath.js`)
-- **_xpathHistoryKey**: `'xdebugx-xpath-history'`
+- **Storage setting**: `workspaceStore.getSetting('xpathHistory', [])`
 - **_xpathHistoryPush(expr)** → adds to history, dedupes, persists (`xpath.js`)
 - **_xpathHistoryNavigate(direction, input)** → up/down navigation (`xpath.js`)
 - **_xpathHistoryCursor** → current position in history (-1 = not browsing)
@@ -129,7 +129,7 @@ applyTo:
 - **runTransform()** → main entry point (`transform.js`)
 - **Saxon-JS 2.x**: Bundled in `lib/SaxonJS2.js`
 - **saxonReady** → global flag, must be true before transforms
-- **SaxonJS.transform()** → called with `stylesheetText` + `sourceText`
+- **Worker execution** → `executeTransform()` starts `execution-worker.js`, which calls Saxon's XPath `transform()` function with stylesheet text and parsed source XML
 - **Performance timing** → logs execution duration
 
 ### Pre-Flight Validation
@@ -138,12 +138,12 @@ applyTo:
 - **Marker placement** → highlights errors in editors with red squiggles
 
 ### Output Language Detection
-- **XML detection**: Starts with `<` → calls `prettyXML()`
-- **JSON detection**: Starts with `{` or `[` → validates with `JSON.parse()`, pretty-prints
+- **XML detection**: Starts with `<` → automatically calls `prettyXML()` after every successful run; mixed content, leaf text, CDATA, and `xml:space` remain intact
+- **JSON detection**: Starts with `{` or `[` → validates with `JSON.parse()` for highlighting; preserves the original serialization and numeric precision
 - **Plain text fallback**: CSV, fixed-length, EDI, etc. → shown as-is
 - **Monaco language mode**: `setModelLanguage(eds.out.getModel(), lang)`
 - **Output badge**: Updated to "XML", "JSON", or "TEXT"
-- **Download filename**: `output.xml`, `output.json`, or `output.txt`
+- **Download filename**: `output.xml`, `output.json`, or `output.txt`; Copy and Download use the displayed value (formatted XML or original JSON/text)
 
 ### Run Button Feedback
 - **Spinner**: Shown for minimum 300ms
@@ -166,10 +166,10 @@ applyTo:
 - **Count badges** → show number of entries in accordion headers
 
 ### cpi:setHeader / cpi:setProperty
-- **rewriteCPICalls(xslt)** → rewrites `cpi:` namespace to `js:` (`transform.js`)
-- **ensureJsExcluded(xslt)** → adds `exclude-result-prefixes="js"` (`transform.js`)
-- **JavaScript interceptors**: `window.cpiSetHeader`, `window.cpiSetProperty`
-- **cpiCaptured** → local object during transform: `{ headers: {}, properties: {} }`
+- **XSLTCore.rewriteCPICalls(xslt)** → rewrites executable setters to an unused `xdCpi` extension prefix and excludes that prefix from results (`transform-core.js`)
+- **XSLTCore.ensureJsExcluded(xslt)** → compatibility helper for a user-authored `js` prefix; not separately invoked by the worker (`transform-core.js`)
+- **JavaScript interceptors**: `self.cpiSetHeader`, `self.cpiSetProperty` inside `execution-worker.js`
+- **captured** → per-run null-prototype header/property dictionaries returned by the worker
 - **Full XPath evaluation**: Supports `concat()`, `if-then-else`, `//element/path`, variables
 - **Output panels** → captured values shown in Output Headers/Properties
 - **Reads:** declare `<xsl:param name="X"/>` — values come from Headers/Properties panels via `buildParamsXPath()` (mirrors CPI runtime; no `cpi:get*` exists).
@@ -181,8 +181,8 @@ applyTo:
 - **Usage constraint** → only works as 1st argument to cpi:* functions
 
 ### xsl:message Support
-- **console.log intercept** → captures Saxon's stdout during transform
-- **_xslMessages[]** → temporary array local to `runTransform()`, flushed before completion log (`transform.js`)
+- **Worker console.log intercept** → captures Saxon's `xsl:message` output without patching the main thread logger
+- **Streaming** → the worker posts each message immediately; `executeTransform()` logs it before the final outcome
 - **Console display** → logged as amber 'warn' type messages
 - **Execution order** → fired in natural XSLT execution order
 
@@ -196,11 +196,12 @@ applyTo:
 - **findXPathExpressionLine(saxonMsg, originalXslt, saxonReportedLine, cpiLineOffset)** → maps to original XSLT (`validate.js`)
 - **Expression search** → finds `{...}` in error message
 - **Multiple occurrence handling** → uses closest match to Saxon line
-- **Limitation** → ±5 line accuracy due to CPI rewriting
+- **Source offsets** → CPI rewriting preserves newlines; validation and execution retain leading source lines
+- **Console navigation** → error links retain the original editor, mode, and item; switching modes restores the correct XML model before navigation
+- **Runtime limitation** → Saxon-JS may report a nearby instruction or closing tag; these locations are labelled approximate rather than promising a fixed accuracy
 
 ### CPI Detection
-- **hasCPI flag** → detects `xmlns:cpi` in XSLT source
-- **Console logging** → "CPI simulation enabled" message
+- **hasCPI flag** → indicates supported executable setters were rewritten in CPI runtime
 - **Captured count** → logs "X headers captured · Y properties captured"
 - **Passthrough** → input headers/properties merge to output if not overwritten
 
@@ -208,7 +209,7 @@ applyTo:
 - **isValidNCName(name)** → validates param names (`transform.js`)
 - **NCName compliance** → skips invalid names with console warning
 - **Map building** → `{ exchange: 'exchange', HeaderName: 'value', ... }`
-- **stylesheetParams** → passed to `SaxonJS.transform()`
+- **stylesheet-params** → passed to the worker's XPath `transform()` call
 
 ---
 
@@ -438,13 +439,13 @@ applyTo:
 ### Backup & Import
 - **downloadWorkspaceBackup()** → export workspace as versioned ZIP (`backup.js`)
 - **prepareWorkspaceBackupImport(file)** → validate + show merge-as-copy preview (`backup.js`)
-- ZIP format: `manifest.json` + per-session JSON files + SHA-256 checksums
+- ZIP format: `xsltdebugx-backup.json` + folder/session JSON files + SHA-256 checksums
 
 ### Runtime Profile
 - **setRuntimeProfile(profile)** → switch `'cpi'` / `'standard'` (`runtime-profile.js`)
 - **isCpiRuntimeProfile()** → boolean check (`runtime-profile.js`)
-- `standard` — default general XSLT profile; hides CPI-specific panels for a clean XSLT workflow
-- `cpi` — specialist profile; shows headers/properties panels, enables CPI extension functions and CPI examples
+- `standard` — general XSLT profile; hides CPI-specific panels for a clean XSLT workflow
+- `cpi` — default profile; shows headers/properties panels and enables CPI extension functions
 - Persisted per session; Settings modal `#settingsRuntimeProfile` select
 
 ---
@@ -455,12 +456,12 @@ applyTo:
 1. User loads XML + XSLT (manual entry, file upload, or example)
 2. Press **Run XSLT** button or `Ctrl+Enter`
 3. `preflight()` validates XML and XSLT well-formedness
-4. If CPI runtime profile active and CPI namespace detected (`xmlns:cpi`), `rewriteCPICalls()` rewrites to `js:`; `hasCPI` flag is set
-5. If `hasCPI` is true, `ensureJsExcluded()` adds `exclude-result-prefixes="js"` (skipped for non-CPI transforms)
+4. Capture the active runtime, XML model, and input values for this run
+5. In CPI runtime, the worker rewrites supported executable setters to an unused extension prefix and excludes it from results
 6. If CPI runtime profile active, `buildParamsXPath()` injects `$exchange` + headers/properties as params (skipped in standard profile)
-7. Saxon-JS runs `SaxonJS.transform()`
+7. The worker evaluates Saxon's XPath `transform()` function with serialized delivery
 8. Output language detected (XML/JSON/plain text)
-9. Output pretty-printed if XML or JSON
+9. XML output is automatically pretty-printed; JSON and text retain original serialization
 10. CPI-captured values shown in Output Headers/Properties panels
 11. `xsl:message` lines logged to console as warnings
 12. Success/error status displayed in status bar
@@ -554,7 +555,7 @@ pane-layout.js → backup.js → xpath.js → themes.js → editor.js
 - **validateXML()** → called from validate, transform, xpath
 - **preflight()** → called before transform
 - **clearAllMarkers()** → called from state, modal, validate
-- **prettyXML()** → called from panes, transform, xpath, editor
+- **prettyXML()** → used by pane formatting and automatic XML output formatting
 - **toggleXPath()** → thin wrapper; calls `modeManager.setMode('XPATH')` from modal (example loading), editor (keyboard)
 - **modeManager.setMode()** → centralized mode switching; called from modal, editor, share, xpath
 - **_syncXPathInput()** → called from state, modal, editor
@@ -615,11 +616,11 @@ pane-layout.js → backup.js → xpath.js → themes.js → editor.js
 
 ### Share Function Constraints
 - **XSLT mode only** → XPath expressions and mode not shared
-- **URL length limit** → ~2000 chars browser limit, no user warning
+- **Long URLs** → warns above 2,000 characters because browsers and messaging tools may truncate links; validates encoded and expanded payload size on import
 - **Client-side only** → never hits server, pure URL hash
 
 ### Browser Constraints
-- **localStorage limit** → ~5-10MB per domain
+- **Storage capacity** → workspace data uses IndexedDB under the browser's quota; small preferences use localStorage
 - **Clipboard API** → falls back to `execCommand` for file:// protocol
 - **Monaco CDN** → requires internet connection (no offline mode)
 

@@ -43,6 +43,13 @@ test('production references complete fingerprinted app, engine and worker assets
   const worker = await request.get('/' + workerPath);
   expect(worker.ok()).toBe(true);
   expect(await worker.text()).toContain(enginePath.slice(4));
+  for (const license of ['fflate', 'xmldom']) {
+    const response = await request.get('/lib/' + license + '.LICENSE');
+    expect(response.ok()).toBe(true);
+    const text = await response.text();
+    expect(text).toContain('Permission is hereby granted');
+    expect(text).toContain('THE SOFTWARE IS PROVIDED');
+  }
   const headers = (await (await request.get('/_headers')).text()).replace(/\r\n/g, '\n');
   expect(headers).toContain('/\n  Cache-Control: no-store');
   expect(headers).toContain('/lib/execution-worker.*.js\n  Cache-Control: public, max-age=31536000, immutable');

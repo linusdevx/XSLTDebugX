@@ -56,7 +56,13 @@ function showToast(message, { tone = 'success', duration, dedupeKey } = {}) {
   const existing = region.querySelector(`[data-dedupe="${CSS.escape(key)}"]`);
   if (existing) existing._dismiss?.();
 
-  while (region.children.length >= 4) region.firstElementChild?._dismiss?.();
+  while (region.children.length >= 4) {
+    const oldest = region.firstElementChild;
+    oldest?._dismiss?.();
+    // Capacity eviction must finish before adding the next toast. The normal
+    // dismiss animation removes its element asynchronously.
+    oldest?.remove();
+  }
 
   const ms = duration ?? _TOAST_DURATIONS[tone] ?? 2500;
   const toast = document.createElement('div');
@@ -95,7 +101,7 @@ function showToast(message, { tone = 'success', duration, dedupeKey } = {}) {
   closeBtn.addEventListener('click', dismiss);
 
   setTimeout(() => toast.classList.add('toast-in'), 10);
-  const timer = setTimeout(dismiss, ms);
+  const timer = ms > 0 ? setTimeout(dismiss, ms) : null;
   closeBtn.addEventListener('click', () => clearTimeout(timer));
 }
 

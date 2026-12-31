@@ -110,7 +110,7 @@ function _sessionDownloadName(defaultName) {
 function downloadPane(pane, defaultName) {
   const ed = _getPaneEd(pane);
   const text = ed?.getValue() ?? '';
-  if (!text.trim()) { clog(`${pane.toUpperCase()} pane is empty — nothing to download`, 'warn'); return; }
+  if (!text) { clog(`${pane.toUpperCase()} pane is empty — nothing to download`, 'warn'); return; }
   const filename = _sessionDownloadName(defaultName);
   const ext = filename.split('.').pop() || 'xml';
   const mimeMap = { xml: 'application/xml', xsl: 'application/xml', xslt: 'application/xml', json: 'application/json', txt: 'text/plain' };

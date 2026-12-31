@@ -26,7 +26,7 @@ The mixed js/ui-refinements.js file was removed. There are now 20 ordered browse
 ## Confirmed fixes
 
 - Format and Minify affect only the active XML mode and preserve Undo, text, CDATA, mixed content, whitespace-only xsl:text and xml:space. XML with a DTD or incomplete token structure is left intact.
-- Transform output retains the engine's serialization. Downloads retain leading/trailing text whitespace, and copied XPath nodes retain their namespace declarations.
+- XML transform output is automatically pretty-printed after each successful run, preserving mixed content, leaf text, CDATA, and xml:space. JSON/text retain the engine's serialization and numeric precision. Copy and Download use the displayed value; text downloads retain leading/trailing whitespace, and copied XPath nodes retain their namespace declarations.
 - CPI parameters retain their string values and whitespace. Prototype-like header names and XPath/namespace names work correctly. Executable-call detection ignores literal text, quoted strings and comments; array/map arguments are counted correctly.
 - CPI snippets honor existing root namespace declarations, including spaces around the equals sign, without duplicating declarations or losing the cursor position.
 - Example loading clears stale output and awaits execution, with a generation guard preventing an older pending example from replacing a newer choice. Hint expressions split at the final description delimiter.

@@ -4407,23 +4407,48 @@ body.light .workspace-explorer, body.light .editor-wrap {
 
 @container editor-pane (max-width: 480px) {
   .pane-bar {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 5px 8px;
-    gap: 2px 6px;
+    padding: 0 6px;
+    gap: 4px;
   }
-  .pane-bar .pane-title, .pane-bar .pane-num {
-    line-height: 24px;
+  .pane-bar .pane-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pane-bar .pane-actions {
-    flex: 0 0 100%;
-    flex-wrap: wrap;
-    margin-left: 0;
-    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 0;
     overflow: visible;
+  }
+  .pane-bar .pane-icon-btn, .pane-bar .collapse-btn {
+    width: 24px;
   }
   .pane-bar .pane-actions .pane-divider, .pane-bar .pane-actions .lang-badge:not(#outLangBadge) {
     display: none;
+  }
+}
+
+@container editor-pane (max-width: 360px) {
+  .pane-bar .pane-num, .pane-bar .pane-indicator {
+    display: none;
+  }
+  .pane-bar .xml-validation-badge {
+    padding: 2px;
+    gap: 0;
+  }
+  .pane-bar .xml-validation-badge .badge-text {
+    display: none;
+  }
+  .pane-bar .pane-icon-btn, .pane-bar .collapse-btn {
+    width: 22px;
+  }
+}
+
+@media (max-width: 767px) {
+  .pane-bar .pane-icon-btn, .pane-bar .collapse-btn {
+    width: 32px;
+    height: 36px;
   }
 }
 

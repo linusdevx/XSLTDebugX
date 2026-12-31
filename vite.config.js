@@ -159,6 +159,7 @@ export default defineConfig({
         // ── Vendor + config files ─────────────────────────────────────────
         mkdirSync('dist/lib', { recursive: true });
         copyFileSync('lib/xmldom.LICENSE', 'dist/lib/xmldom.LICENSE');
+        copyFileSync('node_modules/fflate/LICENSE', 'dist/lib/fflate.LICENSE');
         const headers = readFileSync('_headers', 'utf8') + (isPreview ? '\n/*\n  X-Robots-Tag: noindex, nofollow\n' : '');
         writeFileSync('dist/_headers', headers);
         if (existsSync('_redirects')) copyFileSync('_redirects', 'dist/_redirects');

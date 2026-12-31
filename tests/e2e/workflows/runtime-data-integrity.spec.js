@@ -12,6 +12,7 @@ for (const [name, method, output, language] of [
   ['mixed XML content', 'xml', '<result>Hello <b>world</b>!</result>', 'xml'],
   ['JSON precision and layout', 'text', '  {"id":9007199254740993}\n', 'json'],
   ['fixed-width text', 'text', '  00042  READY  \n', 'plaintext'],
+  ['whitespace-only text', 'text', '  \t\n', 'plaintext'],
 ]) {
   test('execution and download preserve ' + name, async ({ page }) => {
     await page.evaluate(({ method, output }) => {
@@ -95,6 +96,84 @@ test('CPI signature validation counts array and map arguments as one argument', 
     return ['[1, 2]', 'map { &apos;a&apos;: 1, &apos;b&apos;: 2 }'].map(value => validateCPIStructure(make(value)).errors);
   });
   expect(errors).toEqual([[], []]);
+});
+
+for (const literal of ["It's", 'Note (:', '&quot;Quoted&quot;']) {
+  test('CPI calls in AVTs follow literal text: ' + literal, async ({ page }) => {
+    await page.evaluate(literal => {
+      setRuntimeProfile('cpi');
+      eds.xml.setValue('<source/>');
+      eds.xslt.setValue('<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:cpi="http://sap.com/it/" exclude-result-prefixes="cpi"><xsl:param name="exchange"/><xsl:template match="/"><result label="' + literal + ' {cpi:setHeader($exchange, &apos;Captured&apos;, &apos;value&apos;)}"/></xsl:template></xsl:stylesheet>');
+      clearConsole();
+    }, literal);
+    await page.locator('#runBtn').click();
+    await expect(page.locator('#outputRunStatus')).toContainText('Completed', { timeout: 20000 });
+    await expect(page.locator('#outHdrRows .kv-k')).toHaveText('Captured');
+    await expect(page.locator('#outHdrRows .kv-v')).toHaveText('value');
+    await expect(page.locator('#consoleBody .log-line[data-type="error"]')).toHaveCount(0);
+  });
+}
+
+test('Standard XSLT accepts user-defined functions with the cpi prefix', async ({ page }) => {
+  await page.evaluate(() => {
+    setRuntimeProfile('standard');
+    eds.xml.setValue('<source/>');
+    eds.xslt.setValue('<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:cpi="urn:custom-functions" exclude-result-prefixes="cpi"><xsl:output omit-xml-declaration="yes"/><xsl:function name="cpi:double"><xsl:param name="n"/><xsl:sequence select="$n * 2"/></xsl:function><xsl:template match="/"><result><xsl:value-of select="cpi:double(2)"/></result></xsl:template></xsl:stylesheet>');
+    clearConsole();
+  });
+  await page.locator('#runBtn').click();
+  await expect(page.locator('#outputRunStatus')).toContainText('Completed', { timeout: 20000 });
+  expect(await page.evaluate(() => eds.out.getValue())).toBe('<result>4</result>');
+  await expect(page.locator('#consoleBody .log-line[data-type="error"]')).toHaveCount(0);
+});
+
+test('CPI text templates inherit expand-text and respect literal and CDATA overrides', async ({ page }) => {
+  await page.evaluate(() => {
+    setRuntimeProfile('cpi');
+    eds.xml.setValue('<source/>');
+    eds.xslt.setValue(`<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:cpi="http://sap.com/it/" exclude-result-prefixes="cpi" expand-text="yes">
+      <xsl:param name="exchange"/>
+      <xsl:template match="/"><result>
+        <inherited>{cpi:setHeader($exchange, 'Inherited', 'yes')}</inherited>
+        <disabled xsl:expand-text="no">{cpi:setHeader($exchange, 'Disabled', 'no')}
+          <literal><![CDATA[{cpi:setHeader($exchange, 'LiteralCDATA', 'no')}]]></literal>
+          <enabled xsl:expand-text="yes">{cpi:setProperty($exchange, 'Reenabled', 'yes')}
+            <cdata><![CDATA[{cpi:setHeader($exchange, 'CDATA', 'yes')}]]></cdata>
+          </enabled>
+        </disabled>
+        <after>{cpi:setHeader($exchange, 'After', 'yes')}</after>
+        <escaped>{{cpi:unknown()}}</escaped><quoted>{'cpi:unknown()'}</quoted>
+        <!-- {cpi:unknown()} -->
+      </result></xsl:template>
+    </xsl:stylesheet>`);
+    clearConsole();
+  });
+  await page.locator('#runBtn').click();
+  await expect(page.locator('#outputRunStatus')).toContainText('Completed', { timeout: 20000 });
+  await expect(page.locator('#outHdrRows .kv-k')).toHaveText(['Inherited', 'CDATA', 'After']);
+  await expect(page.locator('#outPropRows .kv-k')).toHaveText('Reenabled');
+  const output = await page.evaluate(() => eds.out.getValue());
+  expect(output).toContain("{cpi:setHeader($exchange, 'Disabled', 'no')}");
+  expect(output).toContain("{cpi:setHeader($exchange, 'LiteralCDATA', 'no')}");
+  expect(output).toContain('<escaped>{cpi:unknown()}</escaped>');
+  expect(output).toContain('<quoted>cpi:unknown()</quoted>');
+  await expect(page.locator('#consoleBody .log-line[data-type="error"]')).toHaveCount(0);
+});
+
+test('CPI text templates can enable expansion beneath a disabled stylesheet', async ({ page }) => {
+  await page.evaluate(() => {
+    setRuntimeProfile('cpi');
+    eds.xml.setValue('<source/>');
+    eds.xslt.setValue(`<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:cpi="http://sap.com/it/" exclude-result-prefixes="cpi" expand-text="no">
+      <xsl:param name="exchange"/>
+      <xsl:template match="/" expand-text="yes"><result>{cpi:setHeader($exchange, 'Enabled', 'yes')}</result></xsl:template>
+    </xsl:stylesheet>`);
+    clearConsole();
+  });
+  await page.locator('#runBtn').click();
+  await expect(page.locator('#outputRunStatus')).toContainText('Completed', { timeout: 20000 });
+  await expect(page.locator('#outHdrRows .kv-k')).toHaveText('Enabled');
+  await expect(page.locator('#consoleBody .log-line[data-type="error"]')).toHaveCount(0);
 });
 
 async function deferFileReads(page) {
