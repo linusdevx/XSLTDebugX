@@ -1,7 +1,7 @@
 {
   "name": "xsltdebugx",
   "version": "1.0.0",
-  "description": "Browser-based XSLT/XPath IDE with CPI simulation",
+  "description": "SAP CPI / Integration Suite XSLT debugger with CPI Helper integration, Standard XSLT runtime, and XPath 3.1 mode",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
@@ -12,12 +12,18 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
-    "test:e2e:headed": "playwright test --headed --project=chromium"
+    "test:e2e:headed": "playwright test --headed --project=chromium",
+    "preserve": "node scripts/build-worker.mjs",
+    "prebuild": "node scripts/build-worker.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.1",
+    "@playwright/test": "^1.66.1",
     "esbuild": "^0.28.2",
     "http-server": "^14.1.1",
-    "vite": "^8.2.6"
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "fflate": "^0.8.4"
   }
 }

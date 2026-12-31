@@ -1,11 +1,11 @@
 {
   "name": "XSLTDebugX",
   "short_name": "XSLTDebugX",
-  "description": "Free browser-based XSLT 3.0 and XPath 3.1 IDE for SAP Cloud Integration",
+  "description": "Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1e1e2e",
-  "theme_color": "#1e1e2e",
+  "background_color": "#ffffff",
+  "theme_color": "#0070f2",
   "icons": [
     {
       "src": "favicon-48.png",

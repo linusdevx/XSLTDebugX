@@ -7,7 +7,7 @@ applyTo:
 
 # XSLTDebugX Feature Inventory & API Reference
 
-> Complete catalog of all 200+ features across the codebase
+> Feature reference for the SAP CPI / Integration Suite XSLT debugger, CPI Helper trace integration, Standard XSLT runtime, and XPath 3.1 evaluator. See the [README](../../../README.md) for workflows and [client-data privacy](../../../README.md#privacy-and-client-data).
 
 ## Quick Feature Lookup
 
@@ -20,7 +20,7 @@ applyTo:
 ### Core Monaco Integration
 - **Three editor instances**: `eds.xml`, `eds.xslt`, `eds.out` (`state.js`)
 - **Two XML models**: `xmlModelXslt`, `xmlModelXpath` for mode isolation (`state.js`)
-- **Active model routing**: Use `xpathEnabled ? xmlModelXpath : xmlModelXslt`
+- **Active model routing**: Use `modeManager.isXpath` to inspect the mode; `ModeManager` owns XML model switching.
 - **Themes**: `xdebugx` (dark) and `xdebugx-light` defined in `themes.js` (`MONACO_THEME_DARK`, `MONACO_THEME_LIGHT`) and registered by `editor.js`
 - **Theme toggle**: `toggleTheme()` in `ui.js`
 
@@ -38,14 +38,14 @@ applyTo:
 
 ### File Operations
 - **triggerUpload(pane)** → triggers hidden file input (`files.js`)
-- **handleUpload(event, pane)** → routes to active model based on `xpathEnabled` (`files.js`)
+- **handleUpload(event, pane)** → routes to the active model via `modeManager.isXpath` (`files.js`)
 - **downloadPane(pane, defaultName)** → downloads editor content as file (`files.js`)
 - **setupDragDrop(editorWrapId, pane)** → drag-and-drop handler (`files.js`)
 
 ### Word Wrap & Pane Actions
 - **toggleWordWrap(which)** → per-editor state in `_wrapState` (`panes.js`)
 - **copyPane(which)** → copies editor content to clipboard (`panes.js`)
-- **clearPane(which)** → clears editor, both XML models for 'xml' (`panes.js`)
+- **clearPane(which)** → clears the selected editor; XML affects only the active mode and preserves Undo (`panes.js`)
 
 ### Context Menu (Right-Click)
 - **Copy XPath — Exact**: Indexed XPath like `/Orders/Order[2]/Amount` (`editor.js`)
@@ -73,9 +73,9 @@ applyTo:
 - **Overlay div**: `#xpathOverlay` positioned absolutely over textarea
 - **Token colors**: Functions (amber), attributes (lavender), strings (green), numbers (orange), operators (pink), variables (lavender), predicates (blue)
 
-### Expression History (localStorage)
+### Expression History (IndexedDB settings)
 - **_xpathHistory[]** → last 20 expressions (`xpath.js`)
-- **_xpathHistoryKey**: `'xdebugx-xpath-history'`
+- **Storage setting**: `workspaceStore.getSetting('xpathHistory', [])`
 - **_xpathHistoryPush(expr)** → adds to history, dedupes, persists (`xpath.js`)
 - **_xpathHistoryNavigate(direction, input)** → up/down navigation (`xpath.js`)
 - **_xpathHistoryCursor** → current position in history (-1 = not browsing)
@@ -88,6 +88,7 @@ applyTo:
 
 ### Copy XPath Feature
 - **getXPathAtCursor(editor)** → returns `{ indexed, general }` (`xpath.js`)
+- **Right-click copy actions** → copy only; they do not replace or execute the active query
 - **_buildXPathFromNode(el, indexed)** → generates XPath (`xpath.js`)
 - **_getXPathDomNodeAtOffset(xmlSrc, offset)** → finds element at cursor (`xpath.js`)
 - **_findNodeRange(xmlSrc, el, occurrenceIndex)** → finds start/end offsets (`xpath.js`)
@@ -128,7 +129,7 @@ applyTo:
 - **runTransform()** → main entry point (`transform.js`)
 - **Saxon-JS 2.x**: Bundled in `lib/SaxonJS2.js`
 - **saxonReady** → global flag, must be true before transforms
-- **SaxonJS.transform()** → called with `stylesheetText` + `sourceText`
+- **Worker execution** → `executeTransform()` starts `execution-worker.js`, which calls Saxon's XPath `transform()` function with stylesheet text and parsed source XML
 - **Performance timing** → logs execution duration
 
 ### Pre-Flight Validation
@@ -137,12 +138,12 @@ applyTo:
 - **Marker placement** → highlights errors in editors with red squiggles
 
 ### Output Language Detection
-- **XML detection**: Starts with `<` → calls `prettyXML()`
-- **JSON detection**: Starts with `{` or `[` → validates with `JSON.parse()`, pretty-prints
+- **XML detection**: Starts with `<` → automatically calls `prettyXML()` after every successful run; mixed content, leaf text, CDATA, and `xml:space` remain intact
+- **JSON detection**: Starts with `{` or `[` → validates with `JSON.parse()` for highlighting; preserves the original serialization and numeric precision
 - **Plain text fallback**: CSV, fixed-length, EDI, etc. → shown as-is
 - **Monaco language mode**: `setModelLanguage(eds.out.getModel(), lang)`
 - **Output badge**: Updated to "XML", "JSON", or "TEXT"
-- **Download filename**: `output.xml`, `output.json`, or `output.txt`
+- **Download filename**: `output.xml`, `output.json`, or `output.txt`; Copy and Download use the displayed value (formatted XML or original JSON/text)
 
 ### Run Button Feedback
 - **Spinner**: Shown for minimum 300ms
@@ -165,10 +166,10 @@ applyTo:
 - **Count badges** → show number of entries in accordion headers
 
 ### cpi:setHeader / cpi:setProperty
-- **rewriteCPICalls(xslt)** → rewrites `cpi:` namespace to `js:` (`transform.js`)
-- **ensureJsExcluded(xslt)** → adds `exclude-result-prefixes="js"` (`transform.js`)
-- **JavaScript interceptors**: `window.cpiSetHeader`, `window.cpiSetProperty`
-- **cpiCaptured** → local object during transform: `{ headers: {}, properties: {} }`
+- **XSLTCore.rewriteCPICalls(xslt)** → rewrites executable setters to an unused `xdCpi` extension prefix and excludes that prefix from results (`transform-core.js`)
+- **XSLTCore.ensureJsExcluded(xslt)** → compatibility helper for a user-authored `js` prefix; not separately invoked by the worker (`transform-core.js`)
+- **JavaScript interceptors**: `self.cpiSetHeader`, `self.cpiSetProperty` inside `execution-worker.js`
+- **captured** → per-run null-prototype header/property dictionaries returned by the worker
 - **Full XPath evaluation**: Supports `concat()`, `if-then-else`, `//element/path`, variables
 - **Output panels** → captured values shown in Output Headers/Properties
 - **Reads:** declare `<xsl:param name="X"/>` — values come from Headers/Properties panels via `buildParamsXPath()` (mirrors CPI runtime; no `cpi:get*` exists).
@@ -180,8 +181,8 @@ applyTo:
 - **Usage constraint** → only works as 1st argument to cpi:* functions
 
 ### xsl:message Support
-- **console.log intercept** → captures Saxon's stdout during transform
-- **_xslMessages[]** → temporary array local to `runTransform()`, flushed before completion log (`transform.js`)
+- **Worker console.log intercept** → captures Saxon's `xsl:message` output without patching the main thread logger
+- **Streaming** → the worker posts each message immediately; `executeTransform()` logs it before the final outcome
 - **Console display** → logged as amber 'warn' type messages
 - **Execution order** → fired in natural XSLT execution order
 
@@ -195,11 +196,12 @@ applyTo:
 - **findXPathExpressionLine(saxonMsg, originalXslt, saxonReportedLine, cpiLineOffset)** → maps to original XSLT (`validate.js`)
 - **Expression search** → finds `{...}` in error message
 - **Multiple occurrence handling** → uses closest match to Saxon line
-- **Limitation** → ±5 line accuracy due to CPI rewriting
+- **Source offsets** → CPI rewriting preserves newlines; validation and execution retain leading source lines
+- **Console navigation** → error links retain the original editor, mode, and item; switching modes restores the correct XML model before navigation
+- **Runtime limitation** → Saxon-JS may report a nearby instruction or closing tag; these locations are labelled approximate rather than promising a fixed accuracy
 
 ### CPI Detection
-- **hasCPI flag** → detects `xmlns:cpi` in XSLT source
-- **Console logging** → "CPI simulation enabled" message
+- **hasCPI flag** → indicates supported executable setters were rewritten in CPI runtime
 - **Captured count** → logs "X headers captured · Y properties captured"
 - **Passthrough** → input headers/properties merge to output if not overwritten
 
@@ -207,7 +209,7 @@ applyTo:
 - **isValidNCName(name)** → validates param names (`transform.js`)
 - **NCName compliance** → skips invalid names with console warning
 - **Map building** → `{ exchange: 'exchange', HeaderName: 'value', ... }`
-- **stylesheetParams** → passed to `SaxonJS.transform()`
+- **stylesheet-params** → passed to the worker's XPath `transform()` call
 
 ---
 
@@ -217,7 +219,7 @@ applyTo:
 - **CATEGORIES object** → 6 categories with labels + accent colors (`examples-data.js`)
 - **renderExSidebar()** → auto-generates category buttons with counts (`modal.js`)
 - **setExCat(cat)** → filters grid by category (`modal.js`)
-- **'all' category** → shows all 61 examples
+- **'all' category** → shows all 66 examples
 
 **Categories:**
 - `transform` — Data Transformation (8 examples)
@@ -228,7 +230,7 @@ applyTo:
 - `xpath` — XPath Explorer (19 examples)
 
 ### Example Structure
-- **EXAMPLES object** → 61 examples keyed by ID (`examples-data.js`)
+- **EXAMPLES object** → 66 examples keyed by ID (`examples-data.js`)
 - **Required fields**: `label`, `icon` (Lucide icon name, kebab-case string), `desc`, `cat`, `xml`, `xslt`
 - **Optional fields**: `headers`, `properties`, `xpathExpr`, `xpathHints`
 - **XPath examples** → have `xpathExpr` instead of `xslt`
@@ -294,50 +296,33 @@ applyTo:
 
 ## 7. Session Persistence
 
-### Auto-Save (localStorage)
-- **scheduleSave()** → debounced 800ms (`state.js`)
-- **saveState()** → writes to localStorage (`state.js`)
-- **_saveTimer** → debounce timer handle (`state.js`)
-- **_suppressNextSave** → guards programmatic changes (`state.js`)
-- **Storage key**: `'xdebugx-session-v1'`
+### Storage Architecture
+- **Primary**: IndexedDB `xsltdebugx-workspace` — named sessions, folders, drafts, settings, trash
+- **Legacy**: localStorage `xdebugx-session-v1` — former quick-playground draft key, abandoned (not read by the current app; drafts now live in IndexedDB)
+- Named sessions persist in the current browser profile until removed or browser storage is cleared; private browsing and storage restrictions can prevent persistence
+- See **Section 9** (Workspace & Session Management) for the full API
 
-### Saved Data Fields
-- **xmlXslt** → XSLT mode XML model content
-- **xmlXpath** → XPath mode XML model content
-- **xslt** → XSLT editor content
-- **headers** → KV headers array
-- **properties** → KV properties array
-- **xpathExpr** → XPath expression
-- **xpathEnabled** → mode flag (boolean)
-- **leftCollapsed** → left column state (boolean)
-- **rightCollapsed** → right column state (boolean)
+### Quick Playground Auto-Save (IndexedDB draft)
+- **scheduleSave()** → debounced 800ms (`state.js`); only call when session content changes — NOT for CSS-only layout state
+- **_withSuppress(flags, fn)** → one-shot suppressor for programmatic `setValue` calls; flags: `'save'`, `'validation'`, `'xmlChange'` (`state.js`)
+- Draft keys: `draft-xslt`, `draft-xpath`
+- Source fields: `xmlXslt`, `xmlXpath`, `xslt`, `headers`, `properties`, `xpathExpr`, `runtimeProfile`
+- **NOT persisted**: column collapsed state, `eds.out` content, console messages
 
-### Load Saved State
-- **loadSavedState()** → reads from localStorage (`state.js`)
-- **Backward compatibility** → migrates old `'xml'` key to `'xmlXslt'`
-- **Session restoration** → `editor.js` restores full state
-- **Model restoration** → creates both XML models with saved content
-- **Mode restoration** → swaps to correct XML model based on `xpathEnabled`
-- **KV restoration** → rebuilds headers/properties panels
-- **Column state** → restores collapsed states
-- **XPath state** → restores expression + hints
+### Named Session Auto-Save
+- **sessionController.saveChain** → persists active named session (`session-controller.js`)
+- Revision-based compare-and-set prevents cross-tab clobber
+- Save indicator: `#savedIndicatorText` shows "Saved locally", "Saving…", or "Save failed"
 
 ### Clear Session (Mode-Aware)
-- **clearSavedState()** → mode-aware reset (`state.js`)
-- **XSLT mode reset** → identity transform + sample XML
-- **XPath mode reset** → XPath navigation example
-- **localStorage clear** → removes `'xdebugx-session-v1'` key
-- **History clear** → wipes `_xpathHistory`
-- **KV clear** → empties headers/properties
-- **Output clear** → resets output editor language to XML
-- **Markers clear** → removes validation errors
-- **Console preserved** → logs "Session cleared" action
-- **Mode preserved** → stays in current mode (XSLT or XPath)
+- **clearSavedState()** → mode-aware reset: identity transform + sample XML or XPath nav example (`state.js`)
+- Wipes current editor content; named record remains intact in IndexedDB
+- History clear, KV clear, output clear, marker clear — mode and console preserved
 
-### Auto-Save Indicator
-- **showSavedIndicator()** → flashes "Saved" pill (`state.js`)
-- **_savedFadeTimer** → 2-second fade timer (`state.js`)
-- **Opacity animation** → CSS transition
+### Save Indicator
+- **`#savedIndicator`** → shows save state with tooltip (`state.js`)
+- Quick Playground: "Quick Playground saved locally"
+- Named session: "[Session title] saved locally" / "Saving…" / "Save failed"
 
 ---
 
@@ -345,6 +330,7 @@ applyTo:
 
 ### Console
 - **clog(msg, type)** → main logging function (`state.js`)
+- **logError(context, err)** → calls `clog(context + ': ' + msg, 'error')` AND `console.warn('[XSLTDebugX]', context, err)` — use for IndexedDB failures and unexpected errors (`state.js`)
 - **Types**: `'info'`, `'warn'`, `'error'`, `'success'`
 - **Icons per type**: ℹ️, ⚠️, ❌, ✅
 - **escHtml(s)** → XSS protection for log messages (`state.js`)
@@ -414,18 +400,68 @@ applyTo:
 
 ---
 
-## 9. Key Workflows
+## 9. Workspace & Session Management
+
+### Explorer Sidebar
+- **toggleExplorer(force?)** → open/close sidebar (`explorer.js`)
+- **refreshExplorer()** → reload session list from IndexedDB (`explorer.js`)
+- **createExplorerSession(type)** → create new XSLT/XPath session (`explorer.js`)
+- **createExplorerFolder()** → prompt + create a folder (`explorer.js`)
+- **3 direct create buttons**: `#explorerNewXslt`, `#explorerNewXpath`, `#explorerNewFolder`
+- **Keyboard toggle**: `Ctrl+B` (and `Ctrl+Shift+E` alias)
+- **Overlay/drawer** on viewports < 900px; inline sidebar above
+
+### Session Lifecycle
+- **sessionController.restoreSession(record)** → load saved session, flush pending save first (`session-controller.js`)
+- **sessionController.activateNamedSession(record)** → mark session as active after save-as-copy / duplicate / conflict-copy; sets save indicator to 'saved', persists pointer to IndexedDB (`session-controller.js`)
+- **sessionController.saveChain** → promise chain; all saves serialized through it (`session-controller.js`)
+- **sessionController.beginTemporary(type, title)** → open detached draft (examples/file imports); clears active session pointer from IndexedDB (`session-controller.js`)
+- **sessionController.getCurrentSession()** → returns active named session for current mode, or `null` for Quick Playground (`session-controller.js`)
+- **flushPendingSave()** → flush any pending scheduled save immediately (`session-controller.js`)
+- **Quick Playground** → unnamed draft stored as `draft-xslt` / `draft-xpath` in IndexedDB
+- **Named sessions** → full records with title, folders, revision, source
+
+### Storage
+- **workspaceStore.createSession(opts)** → create record (`workspace-store.js`)
+- **workspaceStore.updateSession(id, revision, patch)** → revision-based compare-and-set; throws `{ code: 'CONFLICT' }` if revision mismatches (`workspace-store.js`)
+- **workspaceStore.listSessions(filter)** → query with type/folder/search (`workspace-store.js`)
+- **workspaceStore.getDraft(key)** → get draft-xslt or draft-xpath (`workspace-store.js`)
+- **workspaceStore.putDraft({ id, type, source })** → save an independent mode draft (`workspace-store.js`)
+- **workspaceStore.getStorageStatus()** → `{ used, quota, persisted }` (`workspace-store.js`)
+- **Primary**: IndexedDB `xsltdebugx-workspace`
+- **Legacy**: localStorage `xdebugx-session-v1` (former quick-playground draft key, abandoned)
+
+### Settings Modal
+- **openWorkspaceSettings()** / **closeWorkspaceSettings()** → open/close (`explorer.js`)
+- **Keyboard shortcut**: `Ctrl+,`
+- **Controls**: theme, Explorer default state, storage status, runtime profile, backup/import
+
+### Backup & Import
+- **downloadWorkspaceBackup()** → export workspace as versioned ZIP (`backup.js`)
+- **prepareWorkspaceBackupImport(file)** → validate + show merge-as-copy preview (`backup.js`)
+- ZIP format: `xsltdebugx-backup.json` + folder/session JSON files + SHA-256 checksums
+
+### Runtime Profile
+- **setRuntimeProfile(profile)** → switch `'cpi'` / `'standard'` (`runtime-profile.js`)
+- **isCpiRuntimeProfile()** → boolean check (`runtime-profile.js`)
+- `standard` — general XSLT profile; hides CPI-specific panels for a clean XSLT workflow
+- `cpi` — default profile; shows headers/properties panels and enables CPI extension functions
+- Persisted per session; Settings modal `#settingsRuntimeProfile` select
+
+---
+
+## 10. Key Workflows
 
 ### XSLT Transform Workflow
 1. User loads XML + XSLT (manual entry, file upload, or example)
 2. Press **Run XSLT** button or `Ctrl+Enter`
 3. `preflight()` validates XML and XSLT well-formedness
-4. If CPI namespace detected (`xmlns:cpi`), `rewriteCPICalls()` rewrites to `js:`
-5. `ensureJsExcluded()` adds `exclude-result-prefixes="js"`
-6. `buildParamsXPath()` injects `$exchange` + headers/properties as params
-7. Saxon-JS runs `SaxonJS.transform()`
+4. Capture the active runtime, XML model, and input values for this run
+5. In CPI runtime, the worker rewrites supported executable setters to an unused extension prefix and excludes it from results
+6. If CPI runtime profile active, `buildParamsXPath()` injects `$exchange` + headers/properties as params (skipped in standard profile)
+7. The worker evaluates Saxon's XPath `transform()` function with serialized delivery
 8. Output language detected (XML/JSON/plain text)
-9. Output pretty-printed if XML or JSON
+9. XML output is automatically pretty-printed; JSON and text retain original serialization
 10. CPI-captured values shown in Output Headers/Properties panels
 11. `xsl:message` lines logged to console as warnings
 12. Success/error status displayed in status bar
@@ -475,24 +511,25 @@ applyTo:
 
 ### Session Restoration Workflow
 1. Page loads, Monaco loader script runs
-2. `loadSavedState()` reads from localStorage
-3. Both XML models created with saved content (xmlXslt, xmlXpath)
-4. Editors initialized with saved XSLT content
-5. `xpathEnabled` flag restored from saved session
-6. XML editor model swapped to match restored mode
-7. KV panels populated with saved headers/properties
-8. Column collapse states applied
-9. XPath expression restored to input
-10. If share hash present in URL, overrides saved state
+2. Both XML models created with default example content
+3. Editors initialized with default XSLT content
+4. Saxon-JS loads asynchronously
+5. On Saxon ready: `sessionController.restoreInitialSession()` loads from IndexedDB
+6. Active sessions and drafts restored to editors
+7. Mode (XSLT / XPath) restored from stored setting
+8. KV panels populated with saved headers/properties
+9. If share hash present in URL, overrides local session and opens incoming share dialog
 
 ---
 
-## 10. Module Dependencies
+## 11. Module Dependencies
 
 ### Load Order (Critical — Defined in index.html)
 ```
-state.js → mode-manager.js → validate.js → panes.js → transform.js →
-examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js → editor.js
+workspace-store.js → state.js → mode-manager.js → runtime-profile.js →
+session-controller.js → validate.js → panes.js → transform-core.js → transform.js →
+examples-data.js → modal.js → files.js → ui.js → share.js → explorer.js →
+pane-layout.js → backup.js → xpath.js → themes.js → editor.js
 ```
 
 ### Global Variables (Always Available)
@@ -503,7 +540,7 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 - **modeManager** → `ModeManager` instance; mode is read via `modeManager.isXpath` (the `xpathEnabled` flag is a JSON-key only, not a live global)
 - **kvData** → `{ headers: [], properties: [] }`
 - **kvIdSeq** → auto-increment ID for KV rows
-- **EXAMPLES** → object with 61 examples
+- **EXAMPLES** → object with 66 examples
 - **CATEGORIES** → object with 6 category definitions
 - **consoleErrCount** → global error counter
 
@@ -518,7 +555,7 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 - **validateXML()** → called from validate, transform, xpath
 - **preflight()** → called before transform
 - **clearAllMarkers()** → called from state, modal, validate
-- **prettyXML()** → called from panes, transform, xpath, editor
+- **prettyXML()** → used by pane formatting and automatic XML output formatting
 - **toggleXPath()** → thin wrapper; calls `modeManager.setMode('XPATH')` from modal (example loading), editor (keyboard)
 - **modeManager.setMode()** → centralized mode switching; called from modal, editor, share, xpath
 - **_syncXPathInput()** → called from state, modal, editor
@@ -530,14 +567,14 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 
 ---
 
-## 11. Implementation Patterns
+## 12. Implementation Patterns
 
 ### Adding New Editor Features
 1. Check if Monaco API supports it natively
 2. Add global state variable if needed (prefix with `_` if private)
 3. Implement in appropriate module (editor.js for Monaco, panes.js for actions)
-4. Call `scheduleSave()` if state should persist
-5. Update `saveState()` / `loadSavedState()` if new persistent field
+4. Call `scheduleSave()` if state should persist to the quick-playground draft
+5. For workspace session fields, update the session source schema in `workspace-store.js`
 
 ### Adding New CPI Functions
 1. Add to `rewriteCPICalls()` regex patterns
@@ -564,7 +601,7 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 
 ---
 
-## 12. Known Constraints & Limitations
+## 13. Known Constraints & Limitations
 
 ### Architecture Constraints
 - **Global namespace** → no module system, all functions are global
@@ -579,17 +616,17 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 
 ### Share Function Constraints
 - **XSLT mode only** → XPath expressions and mode not shared
-- **URL length limit** → ~2000 chars browser limit, no user warning
+- **Long URLs** → warns above 2,000 characters because browsers and messaging tools may truncate links; validates encoded and expanded payload size on import
 - **Client-side only** → never hits server, pure URL hash
 
 ### Browser Constraints
-- **localStorage limit** → ~5-10MB per domain
+- **Storage capacity** → workspace data uses IndexedDB under the browser's quota; small preferences use localStorage
 - **Clipboard API** → falls back to `execCommand` for file:// protocol
 - **Monaco CDN** → requires internet connection (no offline mode)
 
 ---
 
-## 13. Testing Checklist
+## 14. Testing Checklist
 
 ### Before Releasing New Features
 - [ ] Test in both XSLT and XPath modes
@@ -622,11 +659,20 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 | `preflight(xml, xslt)` | validate.js | Pre-transform check |
 | `prettyXML(xml)` | panes.js | XML formatter |
 | `clog(msg, type)` | state.js | Console logger |
-| `saveState()` | state.js | Save to localStorage |
-| `loadSavedState()` | state.js | Load from localStorage |
-| `clearSavedState()` | state.js | Clear localStorage |
+| `scheduleSave()` | state.js | Debounced quick-playground save |
+| `clearSavedState()` | state.js | Clear quick-playground draft |
+| `sessionController.restoreSession(record)` | session-controller.js | Load a saved session |
+| `sessionController.saveChain` | session-controller.js | Flush and save active session |
+| `workspaceStore.listSessions(filter)` | workspace-store.js | List IndexedDB sessions |
+| `workspaceStore.getDraft(key)` | workspace-store.js | Get draft by key |
+| `workspaceStore.getStorageStatus()` | workspace-store.js | Storage usage info |
+| `setRuntimeProfile(profile)` | runtime-profile.js | Switch CPI / Standard runtime |
+| `toggleExplorer(force)` | explorer.js | Open / close sidebar |
+| `openWorkspaceSettings()` | explorer.js | Open Settings modal |
 | `buildSharePayload()` | share.js | Build share data |
 | `applyShareData(data)` | share.js | Apply share data |
+| `downloadWorkspaceBackup()` | backup.js | Export workspace ZIP |
+| `prepareWorkspaceBackupImport(file)` | backup.js | Validate + stage import |
 
 ---
 

@@ -2,9 +2,9 @@
 
 ## Overview
 
-XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the complete user workflows without mocking any backend systems.
+XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests cover browser-local workflows: SAP CPI mapping simulation, Standard XSLT runtime, XPath 3.1 evaluation, share imports, Explorer cases, and ZIP backups. There is no transformation backend. Keep SEO/FAQ/LLM text consistent with these behaviors and the [client-data privacy model](../../README.md#privacy-and-client-data).
 
-**Status**: ✅ 98 tests passing (smoke + 9 workflow specs)
+Current validation results and scope are recorded in [FEATURE_VERIFICATION.md](../../docs/FEATURE_VERIFICATION.md). Use `npx playwright test --list` for the current test inventory; the suite includes the original workflows and focused layout, runtime, data-preservation, workspace, console and SEO regressions.
 
 ---
 
@@ -20,17 +20,21 @@ XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the co
     ├── fixtures/
     │   └── sample-data.js               # Test data (XML, XSLT, XPath examples)
     └── e2e/
-        ├── smoke.spec.js                    # 4 tests: smoke checks (incl. 1 SUMMARY)
+        ├── smoke.spec.js                        # 4 tests: smoke checks (incl. 1 SUMMARY)
         └── workflows/
-            ├── mode-switching.spec.js       # 13 tests: XSLT ↔ XPath mode switching
-            ├── session-management.spec.js   #  8 tests: localStorage persistence
-            ├── xpath-evaluation.spec.js     #  7 tests: XPath expression evaluation
-            ├── xslt-transform.spec.js       #  8 tests: XSLT transformations
-            ├── cpi-simulation.spec.js       # 12 tests: CPI headers/properties, interceptors
-            ├── cpi-validation.spec.js       # 11 tests: CPI pre-flight validation (unknown fns, arity, line mapping)
-            ├── examples-library.spec.js     # 14 tests: Examples modal, search, categories
-            ├── share-url.spec.js            #  9 tests: URL encoding, session sharing
-            └── kv-search.spec.js            # 12 tests: KV header/property search filter
+            ├── mode-switching.spec.js           # 13 tests: XSLT ↔ XPath mode switching
+            ├── session-management.spec.js       # Session snapshots and IndexedDB persistence
+            ├── xpath-evaluation.spec.js         #  7 tests: XPath expression evaluation
+            ├── xslt-transform.spec.js           #  8 tests: XSLT transformations
+            ├── cpi-simulation.spec.js           # 12 tests: CPI headers/properties, interceptors
+            ├── cpi-validation.spec.js           # 11 tests: CPI pre-flight validation
+            ├── examples-library.spec.js         # 14 tests: Examples modal, search, categories
+            ├── share-url.spec.js                #  9 tests: URL encoding, session sharing
+            ├── kv-search.spec.js                # 12 tests: KV header/property search filter
+            ├── workspace-explorer.spec.js       #  4 tests: Explorer sidebar — create, rename, folder
+            ├── runtime-profile.spec.js          #  2 tests: Runtime profile switching and persistence
+            ├── safe-ingress.spec.js             #  5 tests: Safe temporary session handling for examples/files
+            └── accessibility.spec.js            #  3 tests: ARIA roles, keyboard shortcuts, Explorer Ctrl+B
 ```
 
 ---
@@ -110,11 +114,11 @@ Tests switching between XSLT and XPath modes - 13 tests (12 real + 1 SUMMARY):
 **Run**: `npx playwright test tests/e2e/workflows/mode-switching.spec.js`
 
 ### 3. Session Management (`workflows/session-management.spec.js`)
-Tests localStorage persistence - 8 tests (7 real + 1 SUMMARY):
-- ✅ should auto-save session to localStorage
+Tests mode-aware IndexedDB persistence through the legacy-shaped EditorPage snapshot helper:
+- ✅ should auto-save the active session
 - ✅ should persist session after page reload
 - ✅ should store output when transform runs
-- ✅ should maintain session mode (XSLT vs XPath) in localStorage
+- ✅ should maintain session mode (XSLT vs XPath) in IndexedDB settings
 - ✅ should restore session mode after reload
 - ✅ should preserve session across mode switches
 - ✅ should load empty editors on fresh start
@@ -185,8 +189,7 @@ Tests example modal, search, filtering, and loading - 14 tests (13 real + 1 SUMM
 - ✅ should load CPI example with auto-populated headers
 - ✅ should search examples by keyword
 - ✅ should return to full list when clearing search
-- ✅ should toggle auto-run checkbox and persist preference
-- ✅ should auto-run example when preference is enabled
+- ✅ should run an example when it is selected
 - ✅ should clear validation errors when loading example
 - ✅ should display correct mode indicator in modal
 - ✅ should isolate examples by category
@@ -224,6 +227,40 @@ Tests substring filter on Headers / Properties / output KV panels - 12 tests:
 
 **Run**: `npx playwright test tests/e2e/workflows/kv-search.spec.js`
 
+### 11. Workspace Explorer (`workflows/workspace-explorer.spec.js`)
+Tests Explorer sidebar create/rename/folder flows - 4 tests:
+- ✅ creates, edits, and reopens a named XSLT session
+- ✅ creates and renames a folder
+- ✅ moves a session into a folder
+- ✅ trashes and restores a session
+
+**Run**: `npx playwright test tests/e2e/workflows/workspace-explorer.spec.js`
+
+### 12. Runtime Profile (`workflows/runtime-profile.spec.js`)
+Tests runtime profile switching (CPI vs Standard) - 2 tests:
+- ✅ Standard XSLT hides CPI panels, runs, and restores from the draft
+- ✅ changing runtime in XPath mode persists only the XSLT context
+
+**Run**: `npx playwright test tests/e2e/workflows/runtime-profile.spec.js`
+
+### 13. Safe Ingress (`workflows/safe-ingress.spec.js`)
+Tests that examples and file uploads open as temporary sessions, never overwriting saved work - 5 tests:
+- ✅ an XSLT example cannot overwrite an open named mapping
+- ✅ an XPath example remains detached from a named query
+- ✅ uploading XML detaches before replacing editor content
+- ✅ rejects oversized pane files before reading them
+- ✅ a CPI example cannot change the saved runtime profile
+
+**Run**: `npx playwright test tests/e2e/workflows/safe-ingress.spec.js`
+
+### 14. Accessibility (`workflows/accessibility.spec.js`)
+Tests ARIA roles, keyboard navigation, Explorer shortcuts - 3 tests:
+- ✅ Explorer create buttons have correct aria-labels
+- ✅ Ctrl+B toggles the Explorer sidebar
+- ✅ Settings modal is accessible with role="dialog"
+
+**Run**: `npx playwright test tests/e2e/workflows/accessibility.spec.js`
+
 ---
 
 ## Test Utilities (`test-helpers.js`)
@@ -252,9 +289,11 @@ const mode = await page.getMode();        // Returns 'XSLT' or 'XPATH'
 await page.clickRun();                    // Click run button
 await page.runViaKeyboard();              // Ctrl+Enter
 
-// Session/Storage
-await page.getStoredSession();            // Get localStorage session
-const session = localStorage.getItem('xdebugx-session-v1');
+// Session / Storage
+await page.getStoredSession();   // Returns a legacy-shaped snapshot via sessionController.serializeDrafts()
+                                  // Test-helper compatibility fallback only: old localStorage key if controller unavailable
+await page.clearSession();       // Opens Session menu → clicks "Clear current content"
+                                  // (uses #sessionMenuTrigger + role="menuitem" text match)
 
 // Console
 const errors = await page.getConsoleErrors();
@@ -264,6 +303,14 @@ const messages = await page.getConsoleMessages();
 await page.hasErrors();                   // Check for error badge
 const mode = await page.getModeIndicator();
 ```
+
+### Key POM Notes
+
+- **`clearSession()`** uses the Session menu (`#sessionMenuTrigger`), not a direct button. The old `#clearSessionBtn` element no longer exists.
+- **`getStoredSession()`** returns a legacy-shaped object using `sessionController.serializeDrafts()` — it maps IndexedDB draft fields to the old localStorage field names for backwards compatibility with existing workflow specs.
+- The test helper's legacy-key fallback is not production restoration behavior. The app does not read or migrate the abandoned `xdebugx-session-v1` draft; named sessions and quick drafts live in IndexedDB.
+- **`loadFromShareUrl()`** handles the safe-ingress flow automatically: if `#incomingShareBackdrop` appears, it clicks "Open temporarily".
+- **`sessionController.getCurrentSession()`** returns the active named session for the current mode, or `null` for Quick Playground. Do not access `sessionController._activeSession` directly — use the public accessor.
 
 ---
 
@@ -342,7 +389,7 @@ expect(session.xmlXslt).toBeTruthy();
 1. **Keep tests focused** - One workflow per test
 2. **Use helper methods** - EditorPage abstracts DOM details
 3. **Wait for async operations** - Editor saves, animations, loads
-4. **Clean state** - Clear localStorage before each test
+4. **Clean state** - Use isolated browser contexts or reset the test IndexedDB database; clearing localStorage resets theme/mobile-notice preferences, not workspace sessions
 5. **Readable assertions** - Use `.toBeTruthy()` instead of checking length > 0
 6. **Test order doesn't matter** - Each test should be independent
 
@@ -356,8 +403,8 @@ It runs on push and pull request to `dev` and `main`, and:
 
 - Uses **Node.js 24** with `npm ci`
 - Runs `npm run build` to produce `dist/`
-- Verifies the built bundle (asserts no raw `js/` script tags remain in `dist/index.html`)
-- Installs Chromium via `npx playwright install chromium` (+ `install-deps`)
+- Fails the build-verification step if raw `js/` or `./js/` script tags remain in `dist/index.html`
+- Installs Chromium via `npx playwright install chromium` (+ `install-deps`) — Playwright 1.66.1
 - Runs the suite against the production build with:
   ```bash
   TEST_SERVER=dist npx playwright test --workers=4
@@ -428,16 +475,6 @@ Edit `tests/fixtures/sample-data.js` to add new examples.
 
 ## Current Status
 
-✅ **98 tests passing** (across 10 spec files)
-- Smoke tests: 4/4
-- Mode switching: 13/13
-- Session management: 8/8
-- XPath evaluation: 7/7
-- XSLT transforms: 8/8
-- CPI simulation: 12/12
-- CPI validation: 11/11
-- Examples library: 14/14
-- Share URL: 9/9
-- KV search: 12/12
+Use `npx playwright test --list` for the current inventory and the latest GitHub Actions run for the status of the exact commit being reviewed. The workflow listings above describe coverage rather than a fixed test count. Historical local validation is recorded in [FEATURE_VERIFICATION.md](../../docs/FEATURE_VERIFICATION.md).
 
-Last updated: June 22, 2026
+For a local production check, stop any source server on port 8000 before using `TEST_SERVER=dist`. Playwright reuses an existing server outside CI, so an already-running source server would otherwise bypass the production bundle.

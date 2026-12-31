@@ -5,7 +5,7 @@ require.config({
 document.getElementById('loadTxt').textContent = 'Loading Monaco Editor…';
 
 // Parse share hash before editors initialize so _pendingShareData is set in time.
-loadFromShareHash();
+window._pendingShareNeedsRestore = loadFromShareHash();
 
 require(['vs/editor/editor.main'], () => {
   document.getElementById('loadTxt').textContent = 'Defining theme…';
@@ -37,7 +37,7 @@ require(['vs/editor/editor.main'], () => {
     automaticLayout: true,
     folding: true,
     renderLineHighlight: 'all',
-    smoothScrolling: true,
+    smoothScrolling: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     cursorBlinking: 'blink',
     cursorSmoothCaretAnimation: 'off',
     bracketPairColorization: { enabled: true, independentColorPoolPerBracketType: true },
@@ -52,16 +52,13 @@ require(['vs/editor/editor.main'], () => {
     }
   };
 
-  // Skip session restore when a share link is pending — applyShareData handles init.
-  const _savedSession = window._pendingShareData ? null : loadSavedState();
-
   xmlModelXslt = monaco.editor.createModel(
-    _savedSession?.xmlXslt ?? EXAMPLES.identityTransform.xml,
+    EXAMPLES.identityTransform.xml,
     'xml'
   );
 
   xmlModelXpath = monaco.editor.createModel(
-    _savedSession?.xmlXpath ?? EXAMPLES.xpathNavigation.xml,
+    EXAMPLES.xpathNavigation.xml,
     'xml'
   );
 
@@ -72,7 +69,7 @@ require(['vs/editor/editor.main'], () => {
 
   eds.xslt = monaco.editor.create(
     document.getElementById('xsltEd'),
-    { ...shared, language: 'xml', value: _savedSession?.xslt ?? EXAMPLES.identityTransform.xslt }
+    { ...shared, language: 'xml', value: EXAMPLES.identityTransform.xslt }
   );
 
   eds.out = monaco.editor.create(
@@ -91,6 +88,7 @@ require(['vs/editor/editor.main'], () => {
   });
 
   modeManager.initializeModels(xmlModelXslt, xmlModelXpath);
+  void restoreEditorPreferences();
 
   // Remeasure fonts after load to fix cursor offset when JetBrains Mono loads async.
   document.fonts.ready.then(() => monaco.editor.remeasureFonts());
@@ -130,6 +128,7 @@ require(['vs/editor/editor.main'], () => {
 
     editor.onKeyDown(e => {
       if (_inserting) return;
+      if (editor === eds.xml && modeManager.isXpath) return;
       const ch = e.browserEvent.key;
 
       // Block Monaco's built-in <> auto-pair.
@@ -161,7 +160,10 @@ require(['vs/editor/editor.main'], () => {
           e.preventDefault();
           _inserting = true;
           editor.executeEdits('auto-pair', [{ range: sel, text: ch + selectedText + PAIRS[ch] }]);
-          editor.setPosition({ lineNumber: sel.endLineNumber, column: sel.endColumn + 1 });
+          // Multi-line: endColumn unshifted (opening char on a different line), place after closing char.
+          // Single-line: endColumn shifted right by 1 (opening char inserted before it), place after closing char.
+          const endCol = sel.startLineNumber === sel.endLineNumber ? sel.endColumn + 2 : sel.endColumn + 1;
+          editor.setPosition({ lineNumber: sel.endLineNumber, column: endCol });
           _inserting = false;
           return;
         }
@@ -229,6 +231,7 @@ require(['vs/editor/editor.main'], () => {
     // XML auto-close tags.
     editor.onDidChangeModelContent(ev => {
       if (_inserting) return;
+      if (editor === eds.xml && modeManager.isXpath) return;
       for (const change of ev.changes) {
         if (change.text !== '>') continue;
         const model    = editor.getModel();
@@ -267,8 +270,15 @@ require(['vs/editor/editor.main'], () => {
     for (let i = startLine; i <= endLine; i++) lines.push(model.getLineContent(i));
 
     const nonEmpty   = lines.filter(l => l.trim());
-    const allCommented = nonEmpty.length > 0 &&
-      nonEmpty.every(l => l.trim().startsWith('<!--') && l.trim().endsWith('-->'));
+    // A line must be a single XML comment (one <!--...-->) — reject lines that
+    // contain two adjacent comments like <!-- a --> <!-- b -->, which would leave
+    // dangling --> tokens after stripping only the outer delimiters.
+    const isSingleComment = l => {
+      const t = l.trim();
+      return t.startsWith('<!--') && t.endsWith('-->') &&
+        t.indexOf('-->') === t.lastIndexOf('-->');
+    };
+    const allCommented = nonEmpty.length > 0 && nonEmpty.every(isSingleComment);
 
     const edits = [];
     if (allCommented) {
@@ -288,27 +298,9 @@ require(['vs/editor/editor.main'], () => {
     if (edits.length) editor.executeEdits('toggle-comment', edits);
   }
 
-  // Collapses whitespace outside quoted attributes.
+  // Share the token-aware formatter's whitespace rules. Text and CDATA are data.
   function _minifyXml(src) {
-    let result = src.replace(/>\s+</g, '><');
-    const parts = [];
-    let inDouble = false, inSingle = false;
-    for (let i = 0; i < result.length; i++) {
-      const ch = result[i];
-      if (!inDouble && !inSingle) {
-        if (ch === '"') { inDouble = true; parts.push(ch); }
-        else if (ch === "'") { inSingle = true; parts.push(ch); }
-        else if (/\s/.test(ch)) {
-          while (i + 1 < result.length && /\s/.test(result[i + 1])) i++;
-          parts.push(' ');
-        } else { parts.push(ch); }
-      } else {
-        if (inDouble && ch === '"') inDouble = false;
-        else if (inSingle && ch === "'") inSingle = false;
-        parts.push(ch);
-      }
-    }
-    return parts.join('');
+    return minifyXML(src);
   }
 
   // XML editor actions.
@@ -320,11 +312,15 @@ require(['vs/editor/editor.main'], () => {
     run(ed) {
       const src = ed.getValue();
       if (!src.trim()) { clog('XML pane is empty — nothing to format', 'warn'); return; }
-      const fmt = prettyXML(src);
-      ed.executeEdits('format-xml', [{
-        range: ed.getModel().getFullModelRange(), text: fmt
-      }]);
-      clog('XML formatted ✓', 'success');
+      if (typeof fmtEditor === 'function') {
+        fmtEditor('xml');
+      } else {
+        const fmt = prettyXML(src);
+        try {
+          ed.executeEdits('format-xml', [{ range: ed.getModel().getFullModelRange(), text: fmt }]);
+          clog('XML formatted ✓', 'success');
+        } catch (error) { logError('Format XML failed', error); }
+      }
     }
   });
 
@@ -337,10 +333,12 @@ require(['vs/editor/editor.main'], () => {
       const src = ed.getValue().trim();
       if (!src) return;
       const minified = _minifyXml(src);
-      ed.executeEdits('minify-xml', [{
-        range: ed.getModel().getFullModelRange(), text: minified
-      }]);
-      clog('XML minified ✓', 'success');
+      try {
+        ed.pushUndoStop();
+        ed.executeEdits('minify-xml', [{ range: ed.getModel().getFullModelRange(), text: minified }]);
+        ed.pushUndoStop();
+        clog('XML minified ✓', 'success');
+      } catch (error) { logError('Minify XML failed', error); }
     }
   });
 
@@ -359,20 +357,9 @@ require(['vs/editor/editor.main'], () => {
     });
   }
 
-  // XSLT mode logs + copies; XPath mode also fills the bar and runs.
+  // Copy actions should never replace or execute the user's current XPath query.
   function _handleCopyXPath(xpath, label) {
-    if (!modeManager.isXpath) {
-      clog(`ƒx  ${label}: ${xpath}`, 'info');
-      _copyXPathToClipboard(xpath, label);
-    } else {
-      const input = document.getElementById('xpathInput');
-      if (input) {
-        input.value = xpath;
-        input.dispatchEvent(new Event('input'));
-      }
-      if (typeof runXPath === 'function') runXPath();
-      _copyXPathToClipboard(xpath, label);
-    }
+    _copyXPathToClipboard(xpath, label);
   }
 
   eds.xml.addAction({
@@ -409,10 +396,10 @@ require(['vs/editor/editor.main'], () => {
       const src = ed.getValue();
       if (!src.trim()) { clog('XSLT pane is empty — nothing to format', 'warn'); return; }
       const fmt = prettyXML(src);
-      ed.executeEdits('format-xml', [{
-        range: ed.getModel().getFullModelRange(), text: fmt
-      }]);
-      clog('XSLT formatted ✓', 'success');
+      try {
+        ed.executeEdits('format-xml', [{ range: ed.getModel().getFullModelRange(), text: fmt }]);
+        clog('XSLT formatted ✓', 'success');
+      } catch (error) { logError('Format XSLT failed', error); }
     }
   });
 
@@ -425,10 +412,10 @@ require(['vs/editor/editor.main'], () => {
       const src = ed.getValue().trim();
       if (!src) return;
       const minified = _minifyXml(src);
-      ed.executeEdits('minify-xslt', [{
-        range: ed.getModel().getFullModelRange(), text: minified
-      }]);
-      clog('XSLT minified ✓', 'success');
+      try {
+        ed.executeEdits('minify-xslt', [{ range: ed.getModel().getFullModelRange(), text: minified }]);
+        clog('XSLT minified ✓', 'success');
+      } catch (error) { logError('Minify XSLT failed', error); }
     }
   });
 
@@ -441,39 +428,48 @@ require(['vs/editor/editor.main'], () => {
   });
 
   // CPI namespace auto-injector — ensures xmlns:cpi is declared on
-  // xsl:stylesheet and removed from exclude-result-prefixes before inserting
+  // xsl:stylesheet and added to exclude-result-prefixes before inserting
   // any cpi: snippet.
   function _ensureCpiNamespace(ed) {
     const src = ed.getValue();
-    if (src.includes('xmlns:cpi=')) return;
-
-    const CPI_NS = ' xmlns:cpi="http://sap.com/it/"';
-    let updated = src.replace(
-      /(<xsl:(?:stylesheet|transform)\b)/,
-      `$1${CPI_NS}`
-    );
-
-    updated = updated.replace(
-      /(exclude-result-prefixes\s*=\s*)(["'])([^"']*)\2/g,
-      (_, attr, q, val) => {
-        const parts = val.split(/\s+/).filter(p => p !== 'cpi' && p !== '');
-        return attr + q + parts.join(' ') + q;
-      }
-    );
-
-    if (updated === src) {
+    const withoutComments = src.replace(/<!--[\s\S]*?-->/g, match => ' '.repeat(match.length));
+    const rootTag = withoutComments.match(/<xsl:(?:stylesheet|transform)\b(?:[^>"']|"[^"]*"|'[^']*')*>/);
+    if (!rootTag) {
       clog('⚠ Could not auto-add xmlns:cpi — add it manually to xsl:stylesheet', 'warn');
       return;
     }
+    let tag = src.slice(rootTag.index, rootTag.index + rootTag[0].length);
+    const attributes = value => [...value.matchAll(/([^\s=]+)\s*=\s*(["'])([\s\S]*?)\2/g)];
+    if (!attributes(tag).some(attr => attr[1] === 'xmlns:cpi')) tag = tag.replace(/(<xsl:(?:stylesheet|transform)\b)/, '$1 xmlns:cpi="http://sap.com/it/"');
+    const exclude = attributes(tag).find(attr => attr[1] === 'exclude-result-prefixes');
+    if (exclude) {
+      const parts = exclude[3].split(/\s+/).filter(Boolean);
+      if (!parts.includes('#all') && !parts.includes('cpi')) parts.push('cpi');
+      const attribute = 'exclude-result-prefixes=' + exclude[2] + parts.join(' ') + exclude[2];
+      tag = tag.slice(0, exclude.index) + attribute + tag.slice(exclude.index + exclude[0].length);
+    }
 
-    _suppress.validation = true;
-    ed.pushUndoStop();
-    ed.executeEdits('inject-cpi-ns', [{
-      range: ed.getModel().getFullModelRange(),
-      text: updated
-    }]);
-    ed.pushUndoStop();
-    clog('xmlns:cpi="http://sap.com/it/" added to xsl:stylesheet ✓', 'success');
+    // If exclude-result-prefixes was absent entirely, inject it alongside xmlns:cpi
+    // so the cpi namespace node doesn't bleed into output elements.
+    if (!exclude) {
+      tag = tag.replace(/\/?>(?=$)/, end => ' exclude-result-prefixes="cpi"' + end);
+    }
+    const updated = src.slice(0, rootTag.index) + tag + src.slice(rootTag.index + rootTag[0].length);
+    if (updated === src) return;
+    const cursorOffset = ed.getModel().getOffsetAt(ed.getPosition());
+    const rootEnd = rootTag.index + rootTag[0].length;
+
+    _withSuppress(['validation', 'save'], () => {
+      ed.pushUndoStop();
+      ed.executeEdits('inject-cpi-ns', [{
+        range: ed.getModel().getFullModelRange(),
+        text: updated
+      }]);
+      ed.pushUndoStop();
+    });
+    const nextOffset = cursorOffset >= rootEnd ? cursorOffset + tag.length - rootTag[0].length : cursorOffset;
+    ed.setPosition(ed.getModel().getPositionAt(nextOffset));
+    clog('CPI namespace declaration and output exclusion checked ✓', 'success');
   }
 
 
@@ -686,25 +682,25 @@ require(['vs/editor/editor.main'], () => {
 
 
   function runXsltValidation() {
-    const src = eds.xslt.getValue().trim();
-    if (!src) { clearAllMarkers(); return; }
+    const src = eds.xslt.getValue();
+    if (!src.trim()) { clearAllMarkers(); return; }
     const result = validateXML(src);
     if (!result.ok) {
       xsltDecorations = markErrorLine(eds.xslt, result.line, result.message, xsltDecorations);
       setStatus(`XSLT error at line ${result.line}`, 'err');
     } else {
       // Don't clobber a transform-failure status.
-      const current = document.getElementById('statTxt').textContent;
+      const current = document.getElementById('statTxt')?.textContent ?? '';
       if (current.startsWith('XSLT error')) setStatus('Ready', 'ok');
     }
   }
 
   function runXmlValidation() {
-    const src = eds.xml.getValue().trim();
-    if (!src) {
+    const src = eds.xml.getValue();
+    if (!src.trim()) {
       monaco.editor.setModelMarkers(eds.xml.getModel(), 'xsltdebugx', []);
       if (xmlDecorations) { xmlDecorations.clear(); xmlDecorations = null; }
-      const current = document.getElementById('statTxt').textContent;
+      const current = document.getElementById('statTxt')?.textContent ?? '';
       if (current.startsWith('XML error')) setStatus('Ready', 'ok');
       return;
     }
@@ -713,14 +709,15 @@ require(['vs/editor/editor.main'], () => {
       xmlDecorations = markErrorLine(eds.xml, result.line, result.message, xmlDecorations);
       setStatus(`XML error at line ${result.line}`, 'err');
     } else {
-      const current = document.getElementById('statTxt').textContent;
+      const current = document.getElementById('statTxt')?.textContent ?? '';
       if (current.startsWith('XML error')) setStatus('Ready', 'ok');
     }
   }
 
   eds.xslt.onDidChangeModelContent(() => {
-    scheduleSave();
     if (_suppress.validation) { _suppress.validation = false; return; }
+    markOutputStale();
+    scheduleSave();
     // Clear immediately so stale markers don't linger while user types.
     monaco.editor.setModelMarkers(eds.xslt.getModel(), 'xsltdebugx', []);
     if (xsltDecorations) { xsltDecorations.clear(); xsltDecorations = null; }
@@ -731,6 +728,7 @@ require(['vs/editor/editor.main'], () => {
   eds.xml.onDidChangeModelContent(() => {
     // Synthetic content-change fires during model swap in toggleXPath.
     if (_suppress.xmlChange) { _suppress.xmlChange = false; return; }
+    if (modeManager.isXslt) markOutputStale();
     scheduleSave();
     if (_suppress.validation) { _suppress.validation = false; return; }
     monaco.editor.setModelMarkers(eds.xml.getModel(), 'xsltdebugx', []);
@@ -788,77 +786,26 @@ require(['vs/editor/editor.main'], () => {
 
       // Share link takes priority over saved session.
       if (window._pendingShareData) {
-        applyShareData(window._pendingShareData);
-      } else if (_savedSession) {
-        if (Array.isArray(_savedSession.headers)) {
-          _savedSession.headers.forEach(r => {
-            kvIdSeq++;
-            kvData.headers.push({ id: kvIdSeq, name: r.name, value: r.value });
-          });
-        }
-        if (Array.isArray(_savedSession.properties)) {
-          _savedSession.properties.forEach(r => {
-            kvIdSeq++;
-            kvData.properties.push({ id: kvIdSeq, name: r.name, value: r.value });
-          });
-        }
-        if (_savedSession.leftCollapsed)  document.getElementById('colLeft')?.classList.add('collapsed');
-        if (!_savedSession.rightCollapsed) document.getElementById('colRight')?.classList.remove('collapsed');
-        if (typeof _savedSession.consoleHeight === 'number') {
-          setConsoleHeight(_savedSession.consoleHeight);
-        }
-
-        {
-          const _expr = _savedSession.xpathExpr || (EXAMPLES.xpathNavigation?.xpathExpr ?? '');
-          if (typeof _syncXPathInput === 'function') _syncXPathInput(_expr);
-          else { const xi = document.getElementById('xpathInput'); if (xi) xi.value = _expr; }
-        }
-
-        modeManager.restoreFromSession(_savedSession);
-
-        if (eds.xml && typeof _updateCursorStat === 'function') {
-          _updateCursorStat(eds.xml, modeManager.isXpath ? 'XML Source' : 'XML Input');
-        }
-
-        if (modeManager.isXpath) {
-          const _ta = document.getElementById('xpathInput');
-          if (_ta) { _ta.style.height = 'auto'; _ta.style.height = _ta.scrollHeight + 'px'; }
-        }
-
-        setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 260);
-
-        const ago = _savedSession.savedAt
-          ? (() => {
-              const diff = Math.round((Date.now() - _savedSession.savedAt) / 1000);
-              if (diff < 60)   return `${diff}s ago`;
-              if (diff < 3600) return `${Math.round(diff/60)}m ago`;
-              return `${Math.round(diff/3600)}h ago`;
-            })()
-          : '';
-        clog(`Session restored${ago ? ' · saved ' + ago : ''} · ${modeManager.isXpath ? 'XPath' : 'XSLT'} mode ✓`, 'success');
-
-        if (modeManager.isXpath && _savedSession.lastExampleKey) {
-          window._lastExampleKey = _savedSession.lastExampleKey;
-          const _ex = EXAMPLES[_savedSession.lastExampleKey];
-          if (_ex?.xpathHints && typeof renderXPathHints === 'function') {
-            renderXPathHints(_ex.xpathHints);
-          }
-        }
-        if (modeManager.isXpath) {
-          setTimeout(() => { if (typeof runXPath === 'function') runXPath(); }, 400);
-        }
+        openIncomingShareDialog(window._pendingShareData);
       } else {
-        clog('Identity Transform loaded. Use Examples menu to load CPI scenarios.', 'info');
+        clog('Use Examples to explore XSLT, XPath and Cloud Integration scenarios.', 'info');
         // Pre-load default XPath so the bar is ready when user switches to XPath mode.
         const _defaultExpr = EXAMPLES.xpathNavigation?.xpathExpr ?? '';
         if (typeof _syncXPathInput === 'function') _syncXPathInput(_defaultExpr);
         else { const xi = document.getElementById('xpathInput'); if (xi) xi.value = _defaultExpr; }
+        window.initialSessionRestore = sessionController.restoreInitialSession();
+        if (window._pendingShareError) openInvalidShareDialog(window._pendingShareError);
       }
 
       renderKV('headers');
       renderKV('properties');
       renderOutputKV({}, {});
       if (typeof updateXMLValidationBadge === 'function') updateXMLValidationBadge();
+      // Restore UI preferences from settings.
+      workspaceStore.getSetting('consoleHeight', 160).then(h => {
+        if (typeof h === 'number' && typeof setConsoleHeight === 'function') setConsoleHeight(h);
+      }).catch(() => {});
+      if (typeof _restoreWordWrap === 'function') _restoreWordWrap();
       setStatus('Ready', 'ok');
     }
   }, 200);
@@ -876,6 +823,7 @@ require(['vs/editor/editor.main'], () => {
 
 function hideLoader() {
   const el = document.getElementById('loadingOverlay');
+  if (!el) return;
   el.classList.add('hidden');
   setTimeout(() => el.remove(), 600);
 }

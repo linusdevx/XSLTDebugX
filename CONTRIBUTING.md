@@ -1,12 +1,13 @@
 # Contributing to XSLTDebugX
 
-Welcome! XSLTDebugX is an open-source browser-based XSLT 3.0 IDE maintained by the community. This guide covers code style, commit format, PR workflow, and bug reporting.
+XSLTDebugX is an open-source XSLT debugger for SAP CPI / Integration Suite, with CPI Helper trace integration, Standard XSLT runtime for general-purpose stylesheets, and XPath 3.1 mode. Keep product descriptions in this priority order and preserve the [browser-local client-data model](README.md#privacy-and-client-data). This guide covers code style, commit format, PR workflow, and bug reporting.
 
 ## Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
 - [Before You Start](#before-you-start)
 - [Development Setup](#development-setup)
+- [UI Review Tools](#ui-review-tools)
 - [PR Checklist](#pr-checklist)
 - [Code Style](#code-style)
 - [Commit Format](#commit-format)
@@ -47,6 +48,21 @@ npm run test:e2e:debug   # Debugger mode
 
 ---
 
+Local tests use half the available logical CPUs, capped at six workers. CI uses four. Override with `npm run test:e2e -- --workers=4` if other apps are using substantial memory.
+
+## UI Review Tools
+
+Start the app from the repository root with `npm run serve`, or use `npm run build` and `npm run preview` to review the production bundle. Install the Playwright Chromium browser once with `npx playwright install chromium`. These tools use isolated browser profiles.
+
+- `node scripts/capture-preview.mjs` captures the synthetic SAP purchase-order example to `.test-cache/preview.png`. Pass `screenshot.png` as an argument when intentionally updating the published screenshot.
+- Add `--cpi` for the complete CPI headers/properties example, `--xpath` for highlighted XPath matches, or `--examples` for the Examples library. For README images, use `node scripts/capture-preview.mjs docs/screenshots/hero-xslt-mode.png --cpi` and `node scripts/capture-preview.mjs docs/screenshots/xpath-mode.png --xpath`.
+- `node scripts/review-ui-styles.mjs baseline` records 56 editor and 20 dialog scenarios before a UI change.
+- After changing and rebuilding the app, run `node scripts/review-ui-styles.mjs compare`. It reports style/geometry differences and exits with a nonzero status when differences are found. Review `.test-cache/ui-review/differences.json`; intentional design changes require a new reviewed baseline.
+
+Set `BASE_URL` to review another app URL. Generated screenshots and comparison reports remain ignored. Static appearance checks disable decorative motion; use the browser workflow tests for interaction, execution, persistence, and motion behavior.
+
+---
+
 ## PR Checklist
 
 Before submitting:
@@ -59,10 +75,13 @@ Before submitting:
 - [ ] No new unprefixed globals — check `state.js` first
 - [ ] `console.log` restored, Monaco models disposed (no memory leaks)
 - [ ] Debounce timing unchanged (800ms validation)
+- [ ] Programmatic `setValue` calls wrapped with `_withSuppress(['save', 'validation'], fn)`
+- [ ] IndexedDB `.catch` uses `logError(context, err)` for data-affecting operations, not `.catch(() => {})`
+- [ ] `scheduleSave()` only called when session content changes — NOT for CSS-only layout state (column collapse, view switching)
 - [ ] Manual browser test — no DevTools console errors
 - [ ] `npm run test:e2e` passes (Chromium — the only project enabled in `playwright.config.js` / CI)
 - [ ] Firefox manual smoke (optional) — Firefox/WebKit projects are commented out
-- [ ] localStorage persistence works after refresh
+- [ ] IndexedDB workspace sessions and independent Quick Playground drafts persist after refresh; legacy localStorage content remains untouched
 
 ---
 
@@ -96,10 +115,10 @@ xsltDebounce = setTimeout(() => validateXslt(), 800);
 xsltDebounce = setTimeout(() => validateXslt(), 800);
 ```
 
-### Error Handling — Use `clog()`
+### Error Handling — Use `clog()` and `logError()`
 
 ```javascript
-// ✅ Good
+// ✅ Good — user-visible error via in-app console
 try {
   const result = SaxonJS.transform({
     stylesheetText: xslt,
@@ -111,10 +130,16 @@ try {
   return null;
 }
 
-// ❌ Bad — silent failure or raw console
+// ✅ Good — IndexedDB failure surfaced in-app + DevTools
+void store.setSetting('key', val).catch(error => logError('Could not persist X', error));
+
+// ❌ Bad — silent failure or raw console (use logError instead for IndexedDB)
 try { ... } catch (err) { return null; }
 console.error('Something went wrong');
+void store.setSetting('key', val).catch(() => {});  // ❌ swallows data loss
 ```
+
+**When `.catch(() => {})` is acceptable:** fire-and-forget UI preferences (theme, console height) that default gracefully. Never for session data or anything affecting what restores on reload.
 
 ### Memory — Always Clean Up
 
@@ -233,7 +258,7 @@ Brief explanation.
 - [ ] Chrome + Firefox
 - [ ] E2E tests pass
 - [ ] No console errors
-- [ ] localStorage persists after refresh
+- [ ] IndexedDB drafts and workspace sessions persist after refresh
 
 Fixes #123
 ```
@@ -297,10 +322,10 @@ Attach screenshots, XSLT snippets, or XML samples if relevant.
 ## Maintenance (for Maintainers)
 
 **Before releasing:**
-1. Bump version in README.md
-2. Update CHANGELOG.md
-3. Run `example-validator` skill to ensure all 61 examples pass
-4. Test all examples in browser (click through each category)
+1. Bump the version in `package.json` and synchronize the lockfile with `npm install --package-lock-only`.
+2. Update relevant documentation and the release notes.
+3. Run `npm run build`, then the production E2E suite with `TEST_SERVER=dist npx playwright test --workers=4` (POSIX shells); PowerShell uses `$env:TEST_SERVER = 'dist'` before the test command. Stop any source server first so the tests serve the production build.
+4. Inspect the example workflows and any changed UI in the browser. The suite includes the complete examples and CPI audit checks.
 5. Create GitHub release with version tag
 6. Verify Cloudflare Pages deployment
 

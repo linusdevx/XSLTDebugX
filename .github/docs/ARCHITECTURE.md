@@ -1,6 +1,6 @@
 # XSLTDebugX Architecture
 
-This document describes the structure, data flow, and design patterns of XSLTDebugX.
+XSLTDebugX is a SAP CPI / Integration Suite XSLT debugger with CPI Helper trace imports, Standard XSLT runtime for general-purpose stylesheets, and independent XPath 3.1 mode. This document describes its local execution, data flow, storage, and static build. Client source content is not uploaded to or stored on an application backend; see the [privacy section](../../README.md#privacy-and-client-data).
 
 ## Table of Contents
 
@@ -19,38 +19,40 @@ This document describes the structure, data flow, and design patterns of XSLTDeb
 
 ## High-Level Architecture
 
-XSLTDebugX is a **vanilla JavaScript application** deployed as a static site on Cloudflare Pages. It uses **no framework**. For local development, source files are served directly (no build required). For production, a Vite + esbuild pipeline bundles and minifies into `dist/`.
+XSLTDebugX is a **vanilla JavaScript application** deployed as a static site on Cloudflare Pages. It uses **no framework**. For local development, `npm run serve` generates the execution worker and serves source files. For production, a Vite + esbuild pipeline bundles and minifies into `dist/`.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                        index.html                             │
-│  (loads CSS + 13 JS modules + Monaco Editor + Saxon-JS + pako + Lucide Icons)│
+│  (loads CSS + 20 JS modules + Monaco Editor + Saxon-JS + pako + fflate + Lucide Icons)│
 └──────────────────────────────────────────────────────────────┘
                               ↓
               ┌─────────────────────────────────┐
               │   Vanilla ES6+ JavaScript       │
-              │   (13 modules)
+              │   (20 browser modules + worker) │
               └─────────────────────────────────┘
                               ↓
         ┌─────────────────────────────────────────────┐
         │  Monaco Editor (XML, XSLT, Output panes)   │
         │  Saxon-JS 2 (XSLT 3.0 + XPath 3.1)         │
         │  pako (deflate/inflate for share URLs)      │
+        │  fflate (ZIP backup compression)            │
         │  Lucide Icons (SVG icon library)             │
         │  CSS (Light & Dark themes)                  │
         └─────────────────────────────────────────────┘
                               ↓
-              ┌──────────────────────────────┐
-              │   Browser localStorage       │
-              │   (xdebugx-session-v1)       │
-              └──────────────────────────────┘
+        ┌─────────────────────────────────────────────┐
+        │  IndexedDB (xsltdebugx-workspace)           │
+        │  sessions · folders · drafts · settings     │
+        │  localStorage: theme and mobile notice     │
+        └─────────────────────────────────────────────┘
 ```
 
 ---
 
 ## Build Pipeline
 
-`npm run build` runs `vite build`, which uses a custom two-plugin pipeline in `vite.config.js`:
+`npm run build` first generates the execution worker, then runs `vite build` with a custom two-plugin pipeline in `vite.config.js`:
 
 ```
 Source files (js/*.js + css/style.css)
@@ -66,7 +68,8 @@ index.html rewritten:
   - Single <script src="app.{hash}.js"> injected
   - CSS link replaced with hashed filename
     ↓
-dist/lib/SaxonJS2.js, _headers, _redirects, favicon.svg copied as-is
+Worker bundled; worker, Saxon-JS and fflate fingerprinted together in dist/lib/
+_headers, _redirects, favicon files, guide and public metadata emitted
 ```
 
 **Why no IIFE wrapping?** The source code uses inline HTML event handlers (`onclick="runTransform()"`) that require functions to be on `window`. IIFE-wrapping would make them local-scoped and break all handlers. esbuild's `bundle: false` mode minifies without wrapping.
@@ -77,13 +80,15 @@ dist/lib/SaxonJS2.js, _headers, _redirects, favicon.svg copied as-is
 ```
 dist/
 ├── index.html           # Rewritten HTML
-├── app.{hash}.js        # All 13 modules, minified + concatenated
+├── app.{hash}.js        # All 20 browser modules, minified + concatenated
 ├── app.{hash}.css       # Minified CSS
 ├── favicon.svg
 ├── _headers             # Cloudflare cache rules
 ├── _redirects           # SPA routing fallback
 └── lib/
-    └── SaxonJS2.js      # Vendor XSLT engine (~2.3 MB)
+    ├── SaxonJS2.{hash}.js          # Vendor XSLT engine
+    ├── fflate.{hash}.js            # ZIP compression
+    └── execution-worker.{hash}.js  # Worker with matching engine reference
 ```
 
 ---
@@ -92,19 +97,27 @@ dist/
 
 | Module | Responsibility | Key Functions |
 |--------|-----------------|----------------|
-| **state.js** | Global state, shared utilities, localStorage persistence, console | `clog()`, `scheduleSave()`, `loadSavedState()`, `setStatus()`, `logError()`, `guardReady()` |
+| **workspace-store.js** | IndexedDB adapter — sessions, folders, drafts, settings, trash, backup ZIP | `init()`, `createSession()`, `updateSession()`, `listSessions()`, `markSessionOpened()`, `putDraft()`, `getDraft()`, `getSetting()`, `setSetting()`, `getStorageStatus()` |
+| **state.js** | Global state, shared utilities, console, save scheduling, session reset | `clog()`, `scheduleSave()`, `setStatus()`, `logError()`, `guardReady()`, `_withSuppress()` |
 | **mode-manager.js** | Centralized mode management (XSLT vs XPath) | `setMode()`, `isXpath`, `isXslt`, `currentModel` |
+| **runtime-profile.js** | Runtime profile state (`cpi` / `standard`), syncs to Settings modal | `setRuntimeProfile()`, `isCpiRuntimeProfile()` |
+| **session-controller.js** | Active session lifecycle — restore, save, draft management, mode-aware switching | `restoreSession()`, `saveQuickDrafts()`, `restoreQuickDrafts()`, `serializeDrafts()`, `beginTemporary()`; `saveChain` is the pending-save promise |
 | **validate.js** | XML/XSLT validation, Monaco error markers, Saxon error parsing | `validateXML()`, `markErrorLine()`, `preflight()`, `parseSaxonErrorLine()` |
 | **panes.js** | Word wrap, copy/clear/format, XML tokenizer | `toggleWordWrap()`, `copyPane()`, `fmtEditor()`, `prettyXML()`, `_tokenizeXML()`, `_indentTokens()` |
-| **transform.js** | XSLT execution, CPI simulation, output rendering | `runTransform()`, `rewriteCPICalls()`, `buildParamsXPath()`, `renderOutputKV()` |
-| **examples-data.js** | 61 built-in XSLT/XPath examples across 6 categories | `CATEGORIES`, `EXAMPLES` (data objects) |
+| **transform-core.js** | CPI stylesheet preprocessing shared with the execution worker | `rewriteCPICalls()`, `ensureJsExcluded()`, `cpiCallSource()` |
+| **transform.js** | Worker execution, cancellation, CPI parameters, output rendering and freshness | `runTransform()`, `executeTransform()`, `cancelTransform()`, `buildParamsXPath()`, `renderOutputKV()` |
+| **examples-data.js** | 66 built-in XSLT/XPath examples across 6 categories | `CATEGORIES`, `EXAMPLES` (data objects) |
 | **modal.js** | Examples library UI, filtering, loading | `openExModal()`, `loadExample()`, `renderExGrid()`, `filterExamples()` |
-| **files.js** | File upload/download, drag-and-drop | `triggerUpload()`, `handleUpload()`, `downloadPane()`, `setupDragDrop()` |
-| **ui.js** | Console state, theme toggle, help modal, column collapse | `setConsoleState()`, `toggleTheme()`, `applyConsoleSearch()`, `setConsoleFilter()` |
+| **files.js** | File upload/download, drag-and-drop, case import/export | `triggerUpload()`, `handleUpload()`, `downloadPane()`, `setupDragDrop()`, `importCurrentCase()`, `exportCurrentCase()` |
+| **ui.js** | Console state, theme, layout presets, preferences, toast/Undo notifications and panel search | `setConsoleState()`, `toggleTheme()`, `showToast()`, `setWorkspaceView()`, `setEditorFontSize()` |
 | **share.js** | URL encoding/decoding of session state | `buildSharePayload()`, `generateShareUrl()`, `loadFromShareHash()` |
-| **xpath.js** | XPath mode UI, expression evaluation, node highlighting, syntax coloring | `runXPath()`, `toggleXPath()`, `_highlightXPath()`, `_highlightMatchedNodes()` |
+| **explorer.js** | Workspace Explorer sidebar — file list, create/rename/move/trash, folders, filter tabs | `refreshExplorer()`, `toggleExplorer()`, `openExplorerSession()`, `createExplorerSession()`, `openWorkspaceSettings()` |
+| **pane-layout.js** | Pane resizing, splitter drag, layout persistence | `resetAllPaneLayouts()`, `updatePaneSplitters()`, `restorePaneLayout()` |
+| **backup.js** | Workspace backup ZIP creation and import | `downloadWorkspaceBackup()`, `prepareWorkspaceBackupImport()` |
+| **xpath.js** | XPath mode UI, namespace management, expression evaluation, node highlighting, syntax coloring | `runXPath()`, `toggleXPath()`, `renderXPathNamespaces()`, `getXPathNamespaces()`, `_highlightMatchedNodes()` |
 | **themes.js** | Monaco theme definitions (light + dark palettes) | `MONACO_THEME_DARK`, `MONACO_THEME_LIGHT` |
 | **editor.js** | Monaco initialization, keyboard shortcuts, context menus | `hideLoader()`, `setupAutoClose()`, `_toggleXmlComment()` |
+| **execution-worker.js** | Worker-only engine execution and streamed messages; compiled separately | Worker message protocol, output and captured CPI headers/properties |
 
 ---
 
@@ -115,31 +128,45 @@ index.html
     ↓
 [Load order matters — executed in sequence]
     ↓
-state.js ←─────────────────────────────────────────────────────┐
-    ↓ (provides global state, clog, scheduleSave)               │
-mode-manager.js (uses state)                                    │
-    ↓ (provides setMode, isXpath, isXslt, currentModel)         │
-validate.js (uses state)                                        │
-    ↓ (provides validateXML, markErrorLine, preflight)          │
-panes.js (uses state)                                           │
-    ↓ (provides toggleWordWrap, copyPane, fmtEditor)            │
-transform.js (uses state, validate)                             │
-    ↓ (provides runTransform, CPI functions)                    │
-examples-data.js                                                │
-    ↓ (provides CATEGORIES, EXAMPLES)                           │
-modal.js (uses state, examples-data)                            │
-    ↓ (provides openExModal, loadExample)                       │
-files.js (uses state)                                           │
-    ↓ (provides triggerUpload, downloadPane)                    │
-ui.js (uses state)                                              │
-    ↓ (provides toggleTheme, setConsoleState)                   │
-share.js (uses state, transform)                                │
-    ↓ (provides generateShareUrl)                               │
-xpath.js (uses state, validate, mode-manager)                   │
-    ↓ (provides runXPath, toggleXPath, node highlighting)       │
-themes.js                                                       │
-    ↓ (provides MONACO_THEME_DARK / MONACO_THEME_LIGHT)          │
-editor.js (uses state, all above) ←────────────────────────────┘
+workspace-store.js                                              ←─────────────────┐
+    ↓ (provides IndexedDB API: workspaceStore)                                    │
+state.js (uses workspace-store)                                                   │
+    ↓ (provides global state, clog, scheduleSave)                                 │
+mode-manager.js (uses state)                                                      │
+    ↓ (provides setMode, isXpath, isXslt, currentModel)                           │
+runtime-profile.js (uses state, mode-manager)                                     │
+    ↓ (provides runtimeProfile, setRuntimeProfile, isCpiRuntimeProfile)           │
+session-controller.js (uses workspace-store, state, mode-manager, runtime-profile)│
+    ↓ (provides sessionController, restoreSession, saveChain)                     │
+validate.js (uses state)                                                          │
+    ↓ (provides validateXML, markErrorLine, preflight)                            │
+panes.js (uses state)                                                             │
+    ↓ (provides toggleWordWrap, copyPane, fmtEditor)                              │
+transform-core.js (shared with the worker)                                       │
+    ↓ (provides CPI preprocessing)                                              │
+transform.js (uses state, validate)                                               │
+    ↓ (provides runTransform, CPI functions)                                      │
+examples-data.js                                                                  │
+    ↓ (provides CATEGORIES, EXAMPLES)                                             │
+modal.js (uses state, examples-data, session-controller)                          │
+    ↓ (provides openExModal, loadExample)                                         │
+files.js (uses state, session-controller)                                         │
+    ↓ (provides triggerUpload, downloadPane)                                      │
+ui.js (uses state)                                                                │
+    ↓ (provides toggleTheme, setConsoleState, showToast)                          │
+share.js (uses state, transform)                                                  │
+    ↓ (provides generateShareUrl)                                                 │
+explorer.js (uses workspace-store, state, session-controller)                     │
+    ↓ (provides refreshExplorer, toggleExplorer, openWorkspaceSettings)           │
+pane-layout.js (uses state)                                                       │
+    ↓ (provides resetAllPaneLayouts, updatePaneSplitters)                         │
+backup.js (uses workspace-store)                                                  │
+    ↓ (provides downloadWorkspaceBackup, prepareWorkspaceBackupImport)            │
+xpath.js (uses state, validate, mode-manager)                                     │
+    ↓ (provides runXPath, toggleXPath, node highlighting)                         │
+themes.js                                                                         │
+    ↓ (provides MONACO_THEME_DARK / MONACO_THEME_LIGHT)                           │
+editor.js (uses state, all above) ←──────────────────────────────────────────────┘
     ↓ (provides eds, Monaco init, keyboard shortcuts)
 [All modules must load before first user interaction]
 ```
@@ -164,31 +191,27 @@ runTransform() [transform.js]
    - validateXML() on both inputs
    - If errors → mark lines, log, return false
     ↓
-4. Detect CPI calls (cpi:setHeader, etc.)
+4. Capture the runtime profile and input values for this run
    ↓
-5. If CPI detected → rewriteCPICalls() [transform.js]
-   - Replace xmlns:cpi → xmlns:js (Saxon-JS namespace)
-   - Replace cpi:setHeader → js:cpiSetHeader
-   - Inject window.cpiSetHeader, cpiSetProperty, etc. interceptors
-   - Capture values into cpiCaptured object
-    ↓
-6. BuildParamsXPath() [transform.js]
+5. buildParamsXPath() [transform.js], for SAP IS only
    - Build xsl:param map from kvData.headers + kvData.properties
    - Validate NCNames, warn on duplicates/invalid names
     ↓
-7. SaxonJS.XPath.evaluate() [transform.js]
-   - Execute transform(map { stylesheet-text, source-node, params })
-   - Intercept console.log to capture xsl:message output
+6. executeTransform() [transform.js] starts the execution worker
+   - Worker uses transform-core.js to preprocess supported CPI calls
+   - Worker evaluates with Saxon-JS and captures computed headers/properties
+   - Stream xsl:message events to the console; return output and captured values
+   - Cancel or the configured time limit terminates the worker
     ↓
-8. Detect output language
-   - If starts with '<' → XML (pretty-print)
-   - If starts with '{' or '[' → JSON (pretty-print)
-   - Else → plaintext (CSV, fixed-length, EDI)
+7. Detect output language for highlighting and download names
+   - Automatically pretty-print XML with the content-preserving formatter
+   - Preserve the processor's original JSON/text serialization
     ↓
-9. Render output
-   - eds.out.setValue(formattedOutput)
+8. Render output
+   - eds.out.setValue(displayValue); Copy/Download use this displayed value
    - renderOutputKV(headers, properties)
    - For CPI: show cpiCaptured values first, then headers/properties
+   - Mark the result stale if source, runtime, or CPI inputs changed during execution
     ↓
 Complete
 ```
@@ -252,32 +275,39 @@ Complete
 
 ```
 On startup:
-    loadSavedState() [state.js] → parse localStorage[xdebugx-session-v1]
+    workspaceStore.init() [workspace-store.js] → open IndexedDB (xsltdebugx-workspace)
+    ↓
+    sessionController.restoreInitialSession() [session-controller.js]
+    → restores the last named session or independent mode draft from IndexedDB
     ↓
     Restore to all editors and panels:
-    - xmlModelXslt.setValue(saved.xmlXslt)
-    - xmlModelXpath.setValue(saved.xmlXpath)
-    - eds.xslt.setValue(saved.xslt)
-    - kvData.headers = saved.headers
-    - kvData.properties = saved.properties
-    - modeManager.restoreFromSession() — applies saved.xpathEnabled
-    - Column collapse states (saved.leftCollapsed, rightCollapsed, centerCollapsed)
-    - XPath expression (saved.xpathExpr)
-    - Last example key (saved.lastExampleKey)
+    - Each XML model receives its own mode's source
+    - XSLT source, CPI inputs, runtime, and run options restore together
+    - XPath expression, namespaces, and evaluator options restore together
+    - The active mode is restored from IndexedDB settings
     ↓
-On user edit:
-    Any change to XML, XSLT, headers, properties, or mode
+On user edit (named session active):
+    XML, XSLT, header/property, expression, or source-metadata edits
     ↓
+    scheduleSave() [state.js] → 800ms debounce → saveState()
+    ↓
+    sessionController.saveQuickDrafts() serializes operations on its saveChain promise
+    ↓
+    workspaceStore.updateSession(id, revision, { source: snapshot.source }) → IndexedDB write
+    ↓
+On user edit (Quick Playground draft):
     scheduleSave() [state.js]
     ↓
     (debounced for 800ms)
     ↓
-    saveState() [state.js] → serialize to localStorage[xdebugx-session-v1]
+    workspaceStore.putDraft({ id: 'draft-xslt' or 'draft-xpath', type, source })
     ↓
-    Persisted fields: xmlXslt, xmlXpath, xslt, headers, properties,
-    leftCollapsed, rightCollapsed, centerCollapsed, xpathExpr,
-    xpathEnabled, lastExampleKey, savedAt.
-    (Note: rendered output is NOT persisted — it's recomputed on demand.)
+    Persisted fields: xml, xslt (or expression), headers, properties,
+    runtimeProfile, namespaces, runOptions, evaluatorOptions, savedAt.
+    Active mode and custom pane ratios are stored as separate settings.
+    Temporary imported/shared sessions remain unsaved until explicitly saved.
+    NOT persisted: rendered output (recomputed on demand),
+    column collapsed state (CSS-only), console messages.
     ↓
     Complete
 ```
@@ -287,6 +317,25 @@ On user edit:
 ## Global State Management
 
 All mutable state lives in **global variables** (no module system, no class-based state management).
+
+### Workspace & Session State (workspace-store.js, session-controller.js)
+
+```javascript
+// IndexedDB adapter — single instance initialized at startup
+let workspaceStore = null;  // set to new WorkspaceStore() in workspace-store.js
+
+// Active session controller — handles restore, save, flush
+let sessionController = null;  // set to new SessionController() in session-controller.js
+
+// Current active session record (null = quick playground / draft)
+let _activeSession = null;  // owned by session-controller.js
+```
+
+### Runtime Profile State (runtime-profile.js)
+
+```javascript
+let runtimeProfile = 'cpi'; // 'cpi' | 'standard' — persisted in IndexedDB drafts
+```
 
 ### Editor State (state.js)
 
@@ -298,8 +347,8 @@ let eds = { xml: null, xslt: null, out: null };
 let xmlModelXslt = null;  // Active in XSLT mode
 let xmlModelXpath = null; // Active in XPath mode
 
-// Active mode flag
-let xpathEnabled = false; // XSLT mode by default
+// Active mode is owned by ModeManager, not a separate global flag.
+// Read modeManager.isXpath / modeManager.isXslt; use setMode() to switch.
 
 // CPI simulation data
 let kvData = { headers: [], properties: [] };
@@ -329,9 +378,9 @@ let _lastXPathRenderArgs = null;    // For re-colorize on theme switch
 ### Console State (state.js, ui.js)
 
 ```javascript
-// clog() appends a <div class="log-line"> directly to #consoleBody — no
-// in-memory message buffer is kept. Filtering reads from the DOM.
-let consoleErrCount = 0;  // declared in ui.js; counts both errors and warnings
+// clog() batches log entries before rendering them to #consoleBody.
+// Filtering/search applies consistently to the rendered log lines.
+let consoleErrCount = 0;  // ui.js; buffered and rendered errors until Clear
 // Console filters and search state managed by setConsoleFilter(), applyConsoleSearch()
 ```
 
@@ -356,57 +405,38 @@ let saxonReady = false; // Set to true after window.SaxonJS loads
 ## DOM Structure
 
 ```html
-<body class="light|dark">
-  <div class="app-header">
-    <!-- Logo, mode toggle (XSLT|XPath), Run button, Examples, etc. -->
-  </div>
-
-  <div class="workspace">
-    <!-- Three-column layout: colLeft | colCenter | colRight -->
-
-    <div id="colLeft" class="col">
-      <!-- XML Input Pane + Toolbar -->
-      <div id="xmlWrap" class="editor-wrap">
-        <div id="xmlEd" class="monaco-editor"></div>
-      </div>
+<body class="light">
+  <!-- Dark theme removes the light class. -->
+  <header class="header">
+    <!-- Logo; session controls; layout/document/runtime/utility groups; Run -->
+  </header>
+  <nav id="mobilePaneNav"><!-- Phone pane navigation --></nav>
+  <main class="workspace">
+    <aside id="workspaceExplorer"><!-- Saved mappings, queries, folders --></aside>
+    <div id="colLeft" class="col col-side">
+      <div id="xpathBar"><!-- Query, namespaces, history; XPath mode only --></div>
+      <div id="xmlPaneBar"><!-- Input toolbar --></div>
+      <div id="xmlEdWrap" class="editor-wrap"><div id="xmlEd"></div></div>
+      <div id="hdrPanel"><!-- Input headers --></div>
+      <div id="propPanel"><!-- Input properties --></div>
     </div>
-
-    <div id="colCenter" class="col [collapsed]">
-      <!-- XSLT Pane + Console -->
-      <div id="xsltWrap" class="editor-wrap">
-        <div id="xsltEd" class="monaco-editor"></div>
-      </div>
-      <div id="consolePanel">
-        <!-- Console with search, filters, minimize -->
-      </div>
+    <div id="paneSplitterPrimary" class="pane-splitter"></div>
+    <div id="colCenter" class="col col-center">
+      <div id="xsltEdWrap" class="editor-wrap"><div id="xsltEd"></div></div>
+      <div id="consolePanel"><!-- Moves under workspace in XPath mode --></div>
     </div>
-
-    <div id="colRight" class="col [collapsed]">
-      <!-- Output Pane + Headers + Properties -->
+    <div id="paneSplitterSecondary" class="pane-splitter"></div>
+    <div id="colRight" class="col col-side">
+      <div id="xpathResultsPanel"><!-- XPath result list --></div>
       <div id="outputSection">
-        <div id="outWrap" class="editor-wrap">
-          <div id="outEd" class="monaco-editor"></div>
-        </div>
-        <div id="hdrPanel" class="kv-panel"><!-- Headers --></div>
-        <div id="propPanel" class="kv-panel"><!-- Properties --></div>
-      </div>
-      <div id="xpathResultsPanel" class="[visible]">
-        <!-- XPath results with syntax highlighting -->
+        <div id="outputRunStatus"><!-- Current output freshness --></div>
+        <div id="outEdWrap" class="editor-wrap"><div id="outEd"></div></div>
+        <div id="outHdrPanel"><!-- Output headers --></div>
+        <div id="outPropPanel"><!-- Output properties --></div>
       </div>
     </div>
-  </div>
-
-  <div id="xpathBar" class="xpath-bar [hidden]">
-    <!-- XPath input, hints, buttons -->
-  </div>
-
-  <div id="consolePanel" class="console-panel">
-    <!-- Full-width console (in XPath mode) -->
-  </div>
-
-  <div id="statusBar">
-    <!-- File mode pill, line:col, etc. -->
-  </div>
+  </main>
+  <footer class="status-bar"><!-- Save state, mode, runtime, build details --></footer>
 </body>
 ```
 
@@ -466,37 +496,40 @@ modeManager.setMode('XPATH');
 
 ```javascript
 // Original XSLT
-<xsl:stylesheet xmlns:cpi="http://example.org/cpi">
+<xsl:stylesheet xmlns:cpi="http://sap.com/it/">
   <xsl:call-template name="set-header">
     <xsl:with-param name="h1" select="cpi:setHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
 
 // Rewritten XSLT
-<xsl:stylesheet xmlns:js="http://saxonica.com/ns/globalJS" exclude-result-prefixes="js">
+<xsl:stylesheet xmlns:cpi="http://sap.com/it/" xmlns:xdCpi="http://saxonica.com/ns/globalJS" exclude-result-prefixes="xdCpi">
   <xsl:call-template name="set-header">
-    <xsl:with-param name="h1" select="js:cpiSetHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
+    <xsl:with-param name="h1" select="xdCpi:cpiSetHeader('exchange', 'X-Header', concat('prefix-', $id))"/>
 
 // JavaScript interceptor
-window.cpiSetHeader = (exchange, name, value) => {
-  cpiCaptured.headers[name] = value;
+self.cpiSetHeader = (exchange, name, value) => {
+  captured.headers[stringValue(name)] = stringValue(value);
   return '';
 };
 ```
 
-**Why**: Allows Saxon to evaluate complex XPath expressions (including `concat()`, variables, functions) before calling the interceptor with computed values. No regex extraction, 100% fidelity.
+**Why**: Saxon evaluates expressions before supported simulated CPI calls receive their computed argument values. This avoids treating raw XPath text as the argument value.
 
-### 4. Suppression Flags for Synthetic Changes
+### 4. `_withSuppress` for Programmatic Changes
 
-**Pattern**: Use flags to skip validation after programmatic edits that shouldn't trigger error checking.
+**Pattern**: Wrap all programmatic `setValue` calls with `_withSuppress(['save', 'validation'], fn)` to prevent spurious validation debounces and save cycles.
 
 ```javascript
-// Inside ModeManager.setup() before swapping the XML model:
-_suppressNextXmlChange = true;       // arm the flag
-eds.xml.setModel(targetModel);       // synthetic onDidChangeModelContent fires
-// editor.js's listener checks _suppressNextXmlChange, skips validation,
-// and resets it back to false — do NOT clear it here on the same line.
+// Inside session-controller.js when restoring a session:
+_withSuppress(['save', 'validation'], () => xmlModelXslt?.setValue(source.xml ?? ''));
+_withSuppress(['save', 'validation'], () => eds.xslt?.setValue(source.xslt ?? ''));
+
+// Model swaps can emit a synthetic content-change event:
+_withSuppress(['xmlChange'], () => eds.xml.setModel(targetModel));
 ```
 
-**Why**: Prevents stale error markers after loading examples or switching modes.
+`_withSuppress` saves the previous flags and restores them in `finally`. Change listeners run synchronously during the callback; nesting and exceptions do not leave suppression flags stuck.
+
+**Why**: Prevents stale error markers and spurious save cycles after programmatic editor changes (loading examples, restoring sessions, clearing panes, format/minify).
 
 ### 5. Generation Counters to Handle Async Completion
 
@@ -527,40 +560,52 @@ The order in [../../index.html](../../index.html) is **critical**:
 <!-- 1. CSS first -->
 <link rel="stylesheet" href="css/style.css">
 
-<!-- 2. Vendor libs (Monaco, Saxon-JS, pako) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.0/..."></script>
-<script src="lib/SaxonJS2.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/..."></script>  <!-- used by share.js -->
+<!-- 2. Vendor libs; production rewrites local engine/compression paths to fingerprinted files -->
+<script defer src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs/loader.js"></script>
+<script defer src="./lib/SaxonJS2.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js"></script>
+<script defer src="./node_modules/fflate/umd/index.js"></script>
 
-<!-- 3. JS modules in dependency order -->
-<script src="js/state.js"></script>      <!-- Global state, clog -->
-<script src="js/mode-manager.js"></script>  <!-- Mode management (XSLT vs XPath) -->
-<script src="js/validate.js"></script>   <!-- Validation, uses state -->
-<script src="js/panes.js"></script>      <!-- UI helpers, uses state -->
-<script src="js/transform.js"></script>  <!-- Transform logic, uses state, validate -->
-<script src="js/examples-data.js"></script>  <!-- Example definitions -->
-<script src="js/modal.js"></script>      <!-- Examples modal, uses examples-data -->
-<script src="js/files.js"></script>      <!-- File I/O, uses state -->
-<script src="js/ui.js"></script>         <!-- UI state, uses state -->
-<script src="js/share.js"></script>      <!-- URL sharing, uses state, transform -->
-<script src="js/xpath.js"></script>      <!-- XPath mode, uses validate, mode-manager -->
-<script src="js/themes.js"></script>     <!-- Monaco theme definitions -->
-<script src="js/editor.js"></script>     <!-- Monaco setup, uses all above (last) -->
+<!-- 3. JS modules in dependency order (20 browser modules) -->
+<script src="js/workspace-store.js"></script>   <!-- IndexedDB adapter (first — all modules use it) -->
+<script src="js/state.js"></script>             <!-- Global state, clog -->
+<script src="js/mode-manager.js"></script>      <!-- Mode management (XSLT vs XPath) -->
+<script src="js/runtime-profile.js"></script>   <!-- Runtime profile state -->
+<script src="js/session-controller.js"></script><!-- Session lifecycle -->
+<script src="js/validate.js"></script>          <!-- Validation, uses state -->
+<script src="js/panes.js"></script>             <!-- UI helpers, uses state -->
+<script src="js/transform-core.js"></script>    <!-- Shared CPI preprocessing -->
+<script src="js/transform.js"></script>         <!-- Transform logic, uses state, validate -->
+<script src="js/examples-data.js"></script>     <!-- Example definitions -->
+<script src="js/modal.js"></script>             <!-- Examples modal -->
+<script src="js/files.js"></script>             <!-- File I/O -->
+<script src="js/ui.js"></script>                <!-- UI state, toast notifications -->
+<script src="js/share.js"></script>             <!-- URL sharing -->
+<script src="js/explorer.js"></script>          <!-- Workspace Explorer sidebar -->
+<script src="js/pane-layout.js"></script>       <!-- Pane resizing -->
+<script src="js/backup.js"></script>            <!-- Backup ZIP creation/import -->
+<script src="js/xpath.js"></script>             <!-- XPath mode -->
+<script src="js/themes.js"></script>            <!-- Monaco theme definitions -->
+<script src="js/editor.js"></script>            <!-- Monaco setup (last) -->
 ```
 
 **Initialization sequence**:
 
 1. **Browser parses HTML** → loads CSS
-2. **Vendor libs load asynchronously** (Monaco, Saxon-JS)
+2. **Vendor scripts load with ordered defer** (Monaco loader, Saxon-JS, pako, fflate); Monaco loads its editor dependency through AMD.
 3. **Module scripts execute in order**
-4. **state.js** → Initializes global state, sets up `_saveTimer`
-5. **mode-manager.js** → Registers mode switching logic
-6. **validate.js** → Provides XML validation functions
-7. **transform.js** → Registers transform button handler
-8. ... (remaining modules register event handlers, await their dependencies)
-9. **editor.js** (last) → Initializes Monaco editors, restores session, connects all handlers
-10. **All modules loaded** → `saxonReady` flag triggers when Saxon-JS loaded
-11. **On first user interaction** → Transform or XPath can run
+4. **workspace-store.js** → Creates `workspaceStore`; `workspaceStore.init()` called by editor.js
+5. **state.js** → Initializes global state, sets up `_saveTimer`
+6. **mode-manager.js** → Registers mode switching logic
+7. **runtime-profile.js** → Sets initial `runtimeProfile` value
+8. **session-controller.js** → Creates `sessionController`
+9. **validate.js** → Provides XML validation functions
+10. **transform.js** → Registers transform button handler
+11. ... (remaining modules register event handlers, await their dependencies)
+12. **explorer.js** → Builds the workspace sidebar, attaches keyboard shortcuts
+13. **editor.js** (last) → Initializes Monaco editors, calls `workspaceStore.init()`, restores session, connects all handlers
+14. **All modules loaded** → `saxonReady` flag triggers when Saxon-JS loaded
+15. **On first user interaction** → Transform or XPath can run
 
 ### When is the App Ready?
 
@@ -583,10 +628,13 @@ if (!eds.xml || !eds.xslt || !eds.out) {
 ### Global Variable Naming
 
 **Public APIs** (used across modules):
+- `workspaceStore` — IndexedDB adapter for all workspace persistence
+- `sessionController` — active session lifecycle (restore, save, flush)
 - `eds` — Editor instances
 - `xmlModelXslt`, `xmlModelXpath` — Monaco XML models
 - `kvData` — Headers/properties data
 - `saxonReady` — Saxon-JS ready flag
+- `runtimeProfile` — current runtime profile (`'cpi'` / `'standard'`)
 - `clog()` — Console logging function
 - Functions run by user: `runTransform()`, `runXPath()`, `toggleXPath()`, etc.
 
@@ -643,25 +691,65 @@ return model.getValue();
 
 ### 3. Saxon Readiness
 
-Always guard Saxon calls with `if (!saxonReady)`. Saxon loads async from CDN — buttons render before it's ready.
+Always guard Saxon calls with `if (!saxonReady)`. The locally bundled Saxon library loads during startup — buttons render before it's ready.
 
 ### 4. CPI Rewriting Fragility
 
-`rewriteCPICalls()` in `transform.js` shifts error line numbers. Don't modify it without running the full CPI test suite (`npx playwright test --grep "CPI"`).
+`XSLTCore.rewriteCPICalls()` in `transform-core.js` modifies only the worker's transient stylesheet. Changes still require CPI regressions and best-effort error-line checks (`npx playwright test --grep "CPI"`).
 
-### 5. Validation Debouncing
+### 5. Programmatic Editor Changes — `_withSuppress`
 
-Validation is debounced at 800ms. When making programmatic editor changes, set `_suppressNextValidation = true` first to avoid spurious error markers.
+Always wrap programmatic `setValue` calls with `_withSuppress(['save', 'validation'], fn)` to avoid spurious validation debounces and save cycles:
 
-### 6. Share URL Limit
+```javascript
+// ✅ Correct — both flags suppressed
+_withSuppress(['save', 'validation'], () => eds.xslt?.setValue(newContent));
+
+// ❌ Wrong — fires validation debounce + save cycle immediately
+eds.xslt.setValue(newContent);
+```
+
+`_withSuppress` restores previous flags in `finally`; synchronous model-change listeners observe the suppression during the callback.
+
+### 6. IndexedDB Error Handling — `logError`
+
+Never swallow IndexedDB failures silently for data-affecting operations. Use `logError(context, err)`:
+
+```javascript
+// ✅ Correct — failure appears in the in-app console + DevTools
+void this.store.setSetting('key', value).catch(error => logError('Could not persist X', error));
+
+// ❌ Wrong — failure silently lost; stale state restores on reload
+void this.store.setSetting('key', value).catch(() => {});
+```
+
+Silent `.catch(() => {})` is acceptable only for fire-and-forget UI preferences (theme, console height) that can safely fall back to defaults.
+
+**`markSessionOpened` is read-only**: it updates only `lastOpenedAt`, not `revision`. Do not use it to signal session content changes. It is called once during `openExplorerSession` to record the open timestamp.
+
+### 7. What IS and ISN'T Persisted via `serializeDrafts()`
+
+`serializeDrafts()` (in `session-controller.js`) saves: `xmlModelXslt`/`xmlModelXpath`, `eds.xslt`, XPath expression, headers/properties, runtimeProfile.
+
+**NOT persisted** (CSS-only or derived state):
+- Column collapsed state (`colLeft`, `colCenter`, `colRight`)
+- `eds.out` content (recomputed on next transform run)
+- Console messages
+- Pane splitter positions (persisted separately to IndexedDB by `pane-layout.js`)
+
+**Implication**: Do not call `scheduleSave()` from code that only changes CSS-only layout state (column collapse, view mode). This is the source of many past spurious save cycles.
+
+**XPath-mode save routing**: When `modeManager.isXpath` is `true`, changes to `runtimeProfile` must flush the XSLT draft via `sessionController.saveQuickDrafts({ types: ['xslt'] })` rather than `scheduleSave()`. `scheduleSave()` in XPath mode targets the XPath draft and would silently lose the profile change from the XSLT draft.
+
+### 8. Share URL Limit
 
 URLs cap at ~2,000 chars. Large XSLT + XML silently fail to encode. No warning is shown — users discover on load.
 
-### 7. localStorage Versioning
+### 9. Storage Versioning
 
-Storage key is `xdebugx-session-v1`. If you change the saved-state schema, bump to `v2` — old sessions are silently ignored, users get a clean state.
+Primary persistence is IndexedDB (`xsltdebugx-workspace` database). Quick-playground drafts are stored in IndexedDB too, via `workspaceStore.putDraft()`. The legacy `localStorage['xdebugx-session-v1']` key is abandoned — it is not read, imported, or deleted by the current app. If you change the IndexedDB schema, bump the `DATABASE_VERSION` constant in `workspace-store.js` and provide an `onupgradeneeded` migration path.
 
-### 8. Mode Switch Timing
+### 10. Mode Switch Timing
 
 Mode switches trigger UI animations (~1.5s). XPath-specific DOM elements don't exist in XSLT mode. Wait for `#xpathInput` before interacting:
 
@@ -674,8 +762,10 @@ await page.waitForSelector('#xpathInput'); // in tests
 
 - [ ] No new unprefixed globals — check `state.js`
 - [ ] Saxon calls guarded with `saxonReady`
-- [ ] Programmatic editor changes use `_suppressNextValidation`
-- [ ] localStorage schema unchanged, or version bumped
+- [ ] Programmatic editor changes wrapped with `_withSuppress(['save', 'validation'], fn)`
+- [ ] IndexedDB failures use `logError()`, not `.catch(() => {})`
+- [ ] `scheduleSave()` only called when session content (not CSS layout state) changes
+- [ ] IndexedDB schema changes have a database-version bump and migration
 - [ ] `rewriteCPICalls()` untouched, or CPI tests run
 
 ---

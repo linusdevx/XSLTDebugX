@@ -9,32 +9,46 @@ class ModeManager {
     };
 
     this.columnStates = {
-      xslt: { centerCollapsed: false },
-      xpath: { centerCollapsed: true }
+      xslt: { leftCollapsed: false, centerCollapsed: false, rightCollapsed: false },
+      xpath: { leftCollapsed: false, centerCollapsed: true, rightCollapsed: false }
     };
   }
 
   setMode(newMode) {
     if (!this.isValidMode(newMode)) {
-      console.error(`Invalid mode: ${newMode}. Must be 'XSLT' or 'XPATH'`);
+      clog(`Invalid mode: ${newMode}. Must be 'XSLT' or 'XPATH'`, 'error');
       return false;
     }
 
     if (this.mode === newMode) return true;
 
+    if (typeof cancelTransform === 'function') cancelTransform(true);
     const previousMode = this.mode;
     try {
+      // Commit the outgoing mode before the mode flag changes. The save chain
+      // serializes this with the new mode's subsequent autosave.
+      if (typeof flushPendingSave === 'function') void flushPendingSave().catch(error => logError('Could not flush before mode switch', error));
       this.cleanup();
       this.saveColumnState();
       this.mode = newMode;
       this.setup();
       this.updateUI();
+      window.sessionController?._updateCurrentItemLabel();
+      void window.sessionController?.syncCurrentPersistenceIndicator?.();
+      if (typeof syncExplorerPaneLayout === 'function') {
+        syncExplorerPaneLayout();
+      }
+      if (typeof restorePaneLayout === 'function') void restorePaneLayout();
       this.layout();
       this.trackModeChange(previousMode, newMode);
-      scheduleSave();
+      if (window.sessionController?.persistModeSelection) {
+        void window.sessionController.persistModeSelection(newMode).catch(error => {
+          logError('Could not remember the selected mode', error);
+        });
+      }
       return true;
     } catch (error) {
-      console.error('❌ Error switching mode:', error);
+      logError('Error switching mode', error);
       this.mode = previousMode;
       return false;
     }
@@ -81,10 +95,15 @@ class ModeManager {
       // onDidChangeModelContent synchronously and the listener in editor.js
       // consumes this flag. Without it every mode switch fires a spurious
       // scheduleSave + marker clear + xpath-highlight clear + 800ms re-validate.
+      // Use try/finally so the flag can't get stuck true if setModel throws.
       if (eds.xml.getModel() !== targetModel) {
         _suppress.xmlChange = true;
-        eds.xml.setModel(targetModel);
-        eds.xml.layout();
+        try {
+          eds.xml.setModel(targetModel);
+          eds.xml.layout();
+        } finally {
+          if (_suppress.xmlChange) _suppress.xmlChange = false;
+        }
       }
     }
 
@@ -93,11 +112,13 @@ class ModeManager {
   }
 
   saveColumnState() {
+    const colLeft = document.getElementById('colLeft');
     const colCenter = document.getElementById('colCenter');
-    if (colCenter) {
-      this.columnStates[this.mode.toLowerCase()].centerCollapsed =
-        colCenter.classList.contains('collapsed');
-    }
+    const colRight = document.getElementById('colRight');
+    const state = this.columnStates[this.mode.toLowerCase()];
+    if (colLeft) state.leftCollapsed = colLeft.classList.contains('collapsed');
+    if (colCenter) state.centerCollapsed = colCenter.classList.contains('collapsed');
+    if (colRight) state.rightCollapsed = colRight.classList.contains('collapsed');
   }
 
   restoreColumnState() {
@@ -105,12 +126,13 @@ class ModeManager {
     if (!colCenter) return;
 
     const state = this.columnStates[this.mode.toLowerCase()];
+    document.getElementById('colLeft')?.classList.toggle('collapsed', Boolean(state.leftCollapsed));
     if (state.centerCollapsed) colCenter.classList.add('collapsed');
     else colCenter.classList.remove('collapsed');
 
     const colRight = document.getElementById('colRight');
-    if (colRight && this.isXpath && colRight.classList.contains('collapsed')) {
-      colRight.classList.remove('collapsed');
+    if (colRight) {
+      colRight.classList.toggle('collapsed', Boolean(state.rightCollapsed));
     }
   }
 
@@ -121,6 +143,8 @@ class ModeManager {
     this.updateRunButton();
     this.updateStatusBar();
     this.updateConsolePosition();
+    if (typeof syncMobilePaneNav === 'function') syncMobilePaneNav();
+    if (typeof syncWorkspaceViewButtons === 'function') syncWorkspaceViewButtons();
   }
 
   updateButtonStates() {
@@ -134,16 +158,22 @@ class ModeManager {
   }
 
   updatePanelVisibility() {
-    const visibility = this.isXslt ? '' : 'none';
+    const visibility = this.isXslt && (typeof isCpiRuntimeProfile !== 'function' || isCpiRuntimeProfile()) ? '' : 'none';
 
     const hdrPanel = document.getElementById('hdrPanel');
     const propPanel = document.getElementById('propPanel');
     const outSection = document.getElementById('outputSection');
     const shareBtn = document.getElementById('shareBtn');
+    const runtimeStatus = document.getElementById('runtimeProfileStatus');
 
     if (hdrPanel) hdrPanel.style.display = visibility;
     if (propPanel) propPanel.style.display = visibility;
-    if (outSection) outSection.style.display = visibility;
+    // Output section is visible in all XSLT modes (CPI and Standard); hidden only in XPath mode.
+    if (outSection) outSection.style.display = this.isXslt ? '' : 'none';
+    const outHdrPanel = document.getElementById('outHdrPanel');
+    const outPropPanel = document.getElementById('outPropPanel');
+    if (outHdrPanel) outHdrPanel.style.display = visibility;
+    if (outPropPanel) outPropPanel.style.display = visibility;
     // XPath Results panel: persistent in XPath mode (empty-state until first run),
     // hidden in XSLT mode. Mirror of outputSection gating.
     const xpathPanel = document.getElementById('xpathResultsPanel');
@@ -151,6 +181,18 @@ class ModeManager {
     if (shareBtn) {
       shareBtn.disabled = this.isXpath;
       shareBtn.title = this.isXpath ? 'Sharing is only available in XSLT mode' : '';
+    }
+    if (runtimeStatus) runtimeStatus.hidden = this.isXpath;
+    const toolbarRuntime = document.getElementById('runtimeProfileSwitcher');
+    if (toolbarRuntime) {
+      toolbarRuntime.hidden = false;
+      toolbarRuntime.setAttribute('aria-disabled', String(this.isXpath));
+      toolbarRuntime.title = this.isXpath ? 'Runtime profiles apply to XSLT; XPath uses Saxon-JS directly.' : 'Choose the XSLT runtime profile';
+      toolbarRuntime.querySelectorAll('button').forEach(button => {
+        button.disabled = this.isXpath;
+        button.title = this.isXpath ? toolbarRuntime.title
+          : button.dataset.runtimeProfile === 'cpi' ? 'SAP Integration Suite · Cloud Integration simulation' : 'Standard XSLT runtime';
+      });
     }
 
     const bar = document.getElementById('xpathBar');
@@ -191,11 +233,13 @@ class ModeManager {
         if (typeof runXPath === 'function') runXPath();
       };
       runBtn.innerHTML = _runBtnHtml('XPATH');
+      runBtn.setAttribute('aria-label', 'Run XPath');
     } else {
       runBtn.onclick = () => {
         if (typeof runTransform === 'function') runTransform();
       };
       runBtn.innerHTML = _runBtnHtml('XSLT');
+      runBtn.setAttribute('aria-label', 'Run XSLT transform');
     }
     reinitIcons(runBtn);
   }
@@ -250,15 +294,6 @@ class ModeManager {
   initializeModels(xsltModel, xpathModel) {
     this.models.xslt = xsltModel;
     this.models.xpath = xpathModel;
-  }
-
-  restoreFromSession(savedSession) {
-    const targetMode = savedSession?.xpathEnabled === true ? 'XPATH' : 'XSLT';
-    const wasAlreadyInMode = this.mode === targetMode;
-    this.setMode(targetMode);
-    // setMode is a no-op if already in the target mode, so updateUI (and its
-    // updatePanelVisibility call) is skipped — apply it explicitly for initial load.
-    if (wasAlreadyInMode) this.updatePanelVisibility();
   }
 
   toJSON() {

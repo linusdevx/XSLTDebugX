@@ -97,7 +97,7 @@ export class EditorPage {
    */
   async clickRun() {
     await this.page.click(this.runButton);
-    await this.page.waitForTimeout(2000);
+    await expect(this.page.locator(this.runButton)).toBeEnabled({ timeout: 20000 });
   }
 
   /**
@@ -137,14 +137,12 @@ export class EditorPage {
    * Get console messages
    */
   async getConsoleMessages() {
-    return await this.page.evaluate(() => {
-      if (!window.clog?.getMessages) return [];
-      try {
-        return window.clog.getMessages?.() || [];
-      } catch {
-        return [];
-      }
-    });
+    return await this.page.locator('#consoleBody .log-line').evaluateAll(lines =>
+      lines.map(line => ({
+        type: line.dataset.type || 'info',
+        text: line.querySelector('.msg')?.textContent || '',
+      }))
+    );
   }
 
   /**
@@ -152,7 +150,7 @@ export class EditorPage {
    */
   async clearConsole() {
     return await this.page.evaluate(() => {
-      window.clog?.clear?.();
+      window.clearConsole();
     });
   }
 
@@ -165,19 +163,12 @@ export class EditorPage {
   }
 
   /**
-   * Clear session (localStorage)
+   * Clear session — opens Session menu and clicks "Clear current content"
    */
   async clearSession() {
-    const clearBtn = this.page.locator(this.clearSessionButton);
-    if (await clearBtn.isVisible()) {
-      await clearBtn.click();
-      // Handle confirmation dialog
-      const confirmBtn = this.page.locator('button:has-text("Confirm"), button:has-text("Yes"), button:has-text("OK")');
-      if (await confirmBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await confirmBtn.first().click();
-      }
-      await this.page.waitForTimeout(500);
-    }
+    await this.page.locator('#sessionMenuTrigger').click();
+    await this.page.locator('#sessionMenu [role="menuitem"]', { hasText: 'Clear current content' }).click();
+    await this.page.waitForTimeout(300);
   }
 
   /**
@@ -225,12 +216,26 @@ export class EditorPage {
   }
 
   /**
-   * Get stored session from localStorage
+   * Return a legacy-shaped view of the current local-first session state.
+   * Older workflow specs use these field names; production persistence is IndexedDB.
    */
   async getStoredSession() {
     return await this.page.evaluate(() => {
-      const session = localStorage.getItem('xdebugx-session-v1');
-      return session ? JSON.parse(session) : null;
+      if (window.sessionController?.serializeDrafts) {
+        const snapshot = window.sessionController.serializeDrafts();
+        return {
+          xmlXslt: snapshot.xslt.source.xml,
+          xmlXpath: snapshot.xpath.source.xml,
+          xslt: snapshot.xslt.source.xslt,
+          xpathExpr: snapshot.xpath.source.expression,
+          xpathEnabled: snapshot.activeMode === 'XPATH',
+          headers: snapshot.xslt.source.headers,
+          properties: snapshot.xslt.source.properties,
+          runtimeProfile: snapshot.xslt.source.runtimeProfile,
+        };
+      }
+      const legacy = localStorage.getItem('xdebugx-session-v1');
+      return legacy ? JSON.parse(legacy) : null;
     });
   }
 
@@ -451,7 +456,7 @@ export class EditorPage {
   async closeExamplesModal() {
     const backdrop = this.page.locator('#exModalBackdrop');
     if (await backdrop.evaluate(el => el.classList.contains('open'))) {
-      await backdrop.click();
+      await backdrop.click({ position: { x: 4, y: 4 } });
       await this.page.waitForTimeout(500);
     }
   }
@@ -481,20 +486,6 @@ export class EditorPage {
     }, exampleKey);
     // Wait for modal to close and content to load
     await this.page.waitForTimeout(1500);
-  }
-
-  /**
-   * Set auto-run checkbox for examples
-   * @param {boolean} enabled - Whether to enable auto-run
-   */
-  async setAutoRunExamples(enabled) {
-    const checkbox = this.page.locator('#exAutoRunCheckbox');
-    const isChecked = await checkbox.isChecked().catch(() => false);
-
-    if (isChecked !== enabled) {
-      await checkbox.click();
-      await this.page.waitForTimeout(500);
-    }
   }
 
   /**
@@ -573,11 +564,19 @@ export class EditorPage {
    */
   async loadFromShareUrl(shareUrl) {
     await this.page.goto(shareUrl);
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForLoadState('domcontentloaded');
     // Wait for Monaco Editor to initialize
     await this.page.waitForSelector('.monaco-editor', { timeout: 15000 });
-    // Wait for Saxon to process the shared data (applyShareData is called after Saxon ready)
-    await this.page.waitForTimeout(3000);
+    const incoming = this.page.locator('#incomingShareBackdrop.open');
+    const invalid = this.page.locator('#invalidShareBackdrop.open');
+    const outcome = await Promise.race([
+      incoming.waitFor({ state: 'visible', timeout: 15000 }).then(() => 'incoming'),
+      invalid.waitFor({ state: 'visible', timeout: 15000 }).then(() => 'invalid'),
+    ]).catch(() => null);
+    if (outcome === 'incoming') {
+      await this.page.getByRole('button', { name: 'Open temporarily' }).click();
+      await incoming.waitFor({ state: 'hidden', timeout: 5000 });
+    }
   }
 
   /**

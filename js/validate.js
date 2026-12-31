@@ -41,11 +41,18 @@ function markErrorLine(editor, lineNumber, message, oldDecor) {
   return dec;
 }
 
+// Browser parse failures use this namespace. A user element named parsererror
+// in ordinary XML is valid content, rather than a parser diagnostic.
+function getXMLParseError(doc) {
+  return doc.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror')[0] ||
+    doc.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'parsererror')[0] || null;
+}
+
 // Try to parse XML using DOMParser; return { ok, line, col, message }.
 function validateXML(src) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(src, 'application/xml');
-  const err = doc.querySelector('parsererror');
+  const err = getXMLParseError(doc);
   if (!err) return { ok: true };
 
   const text = err.textContent || '';
@@ -58,8 +65,8 @@ function validateXML(src) {
                     text.match(/Line Number\s+([0-9]+)/i);
   const colMatch  = text.match(/column[\s:]+([0-9]+)/i) ||
                     text.match(/Column\s+([0-9]+)/i);
-  if (lineMatch) line = parseInt(lineMatch[1]);
-  if (colMatch)  col  = parseInt(colMatch[1]);
+  if (lineMatch) line = parseInt(lineMatch[1], 10);
+  if (colMatch)  col  = parseInt(colMatch[1], 10);
 
   const message = _cleanDomParserMessage(text);
   return { ok: false, line, col, message };
@@ -93,12 +100,10 @@ function _cleanDomParserMessage(text) {
 //                               Returns kind='compile' — line is at or near
 //                               the offending element.
 //   "NoStylesheetBaseURI"     → runtime error in the user's stylesheet.
-//                               xsltLineNr is the line of the enclosing
-//                               <xsl:template> — Saxon-JS does not track
-//                               per-instruction lines for runtime errors,
-//                               so this is the closest anchor available.
-//                               Returns kind='runtime-template' so callers
-//                               can warn that the marker is template-level.
+//                               xsltLineNr may identify a nearby instruction
+//                               or closing tag rather than the exact failure.
+//                               The legacy kind='runtime-template' lets
+//                               callers label this location approximate.
 //   "xpath.xsl" or other      → static XPath error with location embedded
 //                               in the message itself (handled by
 //                               parseSaxonErrorLine + findXPathExpressionLine).
@@ -135,7 +140,7 @@ function extractSaxonErrorLine(err) {
 function parseSaxonErrorLine(msg) {
   const m = msg.match(/(?:on|at)\s+line\s+(\d+)/i) ||
             msg.match(/line\s+(\d+)/i);
-  return m ? parseInt(m[1]) : null;
+  return m ? parseInt(m[1], 10) : null;
 }
 
 // Find the 1-based line number of the first source line containing `needle`
@@ -152,14 +157,8 @@ function _findLineOf(src, needle) {
   return null;
 }
 
-// Saxon-JS reports runtime errors against the enclosing template's start —
-// but in stylesheets where <xsl:template> or <xsl:stylesheet> spans several
-// lines (namespace declarations on their own lines, multi-line attributes),
-// xsltLineNr can land on a non-instruction line like a bare xmlns: declaration.
-// Nudge the marker forward to the first line whose first non-whitespace
-// content begins with "<xsl:" — typically the template/instruction the user
-// expects. Search is forward-only and bounded, falling back to the original
-// line if nothing better is found within the window.
+// Legacy bounded source-search helper. Runtime error rendering retains the
+// engine's reported line and labels it approximate instead of nudging it.
 function nudgeToNextXslElement(src, startLine) {
   if (!src || !Number.isFinite(startLine) || startLine < 1) return startLine;
   const lines = src.split('\n');
@@ -253,7 +252,8 @@ function _stripCommentsAndCDATA(src) {
 // Count top-level commas in an XPath argument list. Skips quoted strings and
 // nested parens. Returns arg count, -1 for empty list, or null if unbalanced.
 function _countTopLevelArgs(body) {
-  let depth = 0, commas = 0, q = null;
+  const nesting = [];
+  let commas = 0, q = null;
   for (let i = 0; i < body.length; i++) {
     const c = body[i];
     if (q) {
@@ -261,11 +261,15 @@ function _countTopLevelArgs(body) {
       continue;
     }
     if (c === '"' || c === "'") { q = c; continue; }
-    if (c === '(') { depth++; continue; }
-    if (c === ')') { if (depth === 0) return null; depth--; continue; }
-    if (c === ',' && depth === 0) commas++;
+    if (c === '(' || c === '[' || c === '{') { nesting.push(c); continue; }
+    if (c === ')' || c === ']' || c === '}') {
+      const expected = { ')': '(', ']': '[', '}': '{' }[c];
+      if (nesting.pop() !== expected) return null;
+      continue;
+    }
+    if (c === ',' && nesting.length === 0) commas++;
   }
-  if (depth !== 0 || q) return null;
+  if (nesting.length !== 0 || q) return null;
   return body.trim() === '' ? -1 : commas + 1;
 }
 
@@ -292,17 +296,17 @@ function validateCPIStructure(xsltSrc) {
   const errors = [];
   const warnings = [];
   const stripped = _stripCommentsAndCDATA(xsltSrc);
+  const callSource = XSLTCore.cpiCallSource(xsltSrc);
 
-  if (!/\bcpi:/.test(stripped)) return { errors, warnings };
+  if (!/\bcpi:/.test(callSource)) return { errors, warnings };
 
   const callRe = /\bcpi:([A-Za-z_][\w.-]*)\s*\(/g;
   let m;
   let firstSetCallLine = null;
-  while ((m = callRe.exec(stripped)) !== null) {
+  while ((m = callRe.exec(callSource)) !== null) {
     const fnName = m[1];
     const openIdx = m.index + m[0].length - 1;
-    const callText = `cpi:${fnName}(`;
-    const line = _findLineOf(xsltSrc, callText);
+    const line = xsltSrc.slice(0, m.index).split('\n').length;
 
     if (!_CPI_VALID_FNS.includes(fnName)) {
       errors.push({
@@ -315,12 +319,12 @@ function validateCPIStructure(xsltSrc) {
 
     if (firstSetCallLine === null) firstSetCallLine = line;
 
-    const closeIdx = _findMatchingParen(stripped, openIdx);
+    const closeIdx = _findMatchingParen(callSource, openIdx);
     if (closeIdx === -1) {
       errors.push({ line, message: `cpi:${fnName}(...) — unbalanced parentheses.` });
       continue;
     }
-    const body = stripped.slice(openIdx + 1, closeIdx);
+    const body = callSource.slice(openIdx + 1, closeIdx);
     const argCount = _countTopLevelArgs(body);
     if (argCount === null) {
       errors.push({ line, message: `cpi:${fnName}(...) — could not parse argument list.` });
@@ -347,9 +351,10 @@ function validateCPIStructure(xsltSrc) {
     }
     const firstArg = body.slice(0, firstArgEnd).trim();
     if (firstArg !== '$exchange') {
+      const originalFirstArg = stripped.slice(openIdx + 1, openIdx + 1 + firstArgEnd).trim();
       errors.push({
         line,
-        message: `cpi:${fnName} — first argument must be $exchange (got "${firstArg}"). ` +
+        message: `cpi:${fnName} — first argument must be $exchange (got "${originalFirstArg}"). ` +
                  `In CPI, $exchange is bound to the message exchange object.`
       });
     }
@@ -402,7 +407,7 @@ function preflight(xmlSrc, xsltSrc) {
   if (!xmlResult.ok) {
     clog(`[XML] line ${xmlResult.line}: ${xmlResult.message}`, 'error');
     xmlDecorations = markErrorLine(eds.xml, xmlResult.line, xmlResult.message, xmlDecorations);
-    clog(`↳ highlighted in XML editor at line ${xmlResult.line}`, 'error');
+    clog(`↳ highlighted in XML editor at line ${xmlResult.line}`, 'info');
     ok = false;
   }
 
@@ -410,12 +415,13 @@ function preflight(xmlSrc, xsltSrc) {
   if (!xsltResult.ok) {
     clog(`[XSLT] line ${xsltResult.line}: ${xsltResult.message}`, 'error');
     xsltDecorations = markErrorLine(eds.xslt, xsltResult.line, xsltResult.message, xsltDecorations);
-    clog(`↳ highlighted in XSLT editor at line ${xsltResult.line}`, 'error');
+    clog(`↳ highlighted in XSLT editor at line ${xsltResult.line}`, 'info');
     ok = false;
   }
 
-  // CPI structural validation — only if XSLT is well-formed.
-  if (xsltResult.ok) {
+  // Standard XSLT may define its own functions using the cpi prefix.
+  // Apply SAP signatures only in the Cloud Integration runtime.
+  if (xsltResult.ok && isCpiRuntimeProfile()) {
     const cpi = validateCPIStructure(xsltSrc);
     cpi.warnings.forEach(w => {
       const where = w.line ? ` (line ${w.line})` : '';
@@ -431,7 +437,7 @@ function preflight(xmlSrc, xsltSrc) {
       const firstWithLine = cpi.errors.find(e => e.line);
       if (firstWithLine) {
         xsltDecorations = markErrorLine(eds.xslt, firstWithLine.line, firstWithLine.message, xsltDecorations);
-        clog(`↳ highlighted in XSLT editor at line ${firstWithLine.line}`, 'error');
+        clog(`↳ highlighted in XSLT editor at line ${firstWithLine.line}`, 'info');
       }
       ok = false;
     }

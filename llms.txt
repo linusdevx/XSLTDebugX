@@ -1,33 +1,63 @@
 # XSLTDebugX
 
-> Browser-based IDE for XSLT 3.0 and XPath 3.1, designed for SAP Cloud
-> Integration (CPI) developers. Simulates the CPI runtime (headers, properties,
-> cpi:setHeader / cpi:setProperty extension functions) so transformations can be
-> tested locally before deploying to an iFlow. Runs entirely client-side using
-> Monaco Editor and Saxon-JS 2. No installation. No account. No data leaves the
-> browser. Free and open source (AGPL-3.0).
+> Free browser-based XSLT debugger for SAP Cloud Integration (CPI), part of SAP Integration Suite.
+> Reproduce individual iFlow mapping steps with XML, XSLT, headers, properties, and xsl:message logs.
+> CPI Helper's XSLTDebugX IDE plugin imports selected trace context through compressed share URLs.
+> Use Standard XSLT runtime for general-purpose XSLT 3.0 development and debugging.
+> XPath mode independently evaluates XPath 3.1 expressions, highlights XML matches, and retains expression history.
+> Execution and saved work stay in the user's browser. No account; no service-side storage of editor content.
+> Free and open source under AGPL-3.0-or-later.
 
 ## Core
-- [Live app](https://xsltdebugx.pages.dev/): the IDE — XSLT mode and XPath mode share a workspace; press Ctrl+Enter to run.
+
+- [Live app](https://xsltdebugx.pages.dev/): SAP CPI mappings, Standard XSLT runtime, and XPath mode.
+- [README](https://github.com/linusdevx/XSLTDebugX#readme): product overview, workflows, local setup, privacy, and limitations.
+- [CPI Helper XSLTDebugX plugin](https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js): Trace Mode, Debug XSLT Steps, Debug Externally, selected data transfer, and custom IDE URL support. This source is on the extension's dev branch; installed versions may differ.
+- [CPI Helper repository](https://github.com/dbeck121/CPI-Helper-Chrome-Extension): separate extension installation and support.
 - [GitHub repository](https://github.com/linusdevx/XSLTDebugX): source, issues, releases.
-- [README](https://github.com/linusdevx/XSLTDebugX#readme): features, screenshots, quick start.
+
+## Capabilities
+
+- Cloud Integration runtime: input headers/properties bind to declared xsl:param names; cpi:setHeader and cpi:setProperty capture output values; $exchange is a placeholder.
+- Standard XSLT runtime: select Standard in the runtime switcher or Standard XSLT in Settings for general XML transformations without CPI panels.
+- XPath 3.1 mode: expression evaluation, standard namespace bindings, matched-node highlighting, expression history, and Copy XPath. Independent of the XSLT runtime profile.
+- Local Explorer: named XSLT and XPath cases, folders, search, favorites, duplication, Trash, and restore.
+- ZIP export/import: local workspace backups; imports create new copies. Share URLs support XSLT cases, not XPath expressions.
+- Cancellable worker execution, time limits, result freshness indicators, single-case JSON import/export, editable XPath namespaces, Monaco editing, validation, XML/JSON/text output, timestamped console logs, light/dark themes, and searchable examples across six categories.
+
+## Privacy and Client Data
+
+- XSLTDebugX does not upload or store client XML, stylesheets, headers, properties, XPath expressions, sessions, or backups on its servers. Execution runs locally in the browser.
+- Quick Playground drafts, saved sessions, folders, and workspace settings use browser-local IndexedDB; theme and small UI preferences use localStorage. There is no app-managed cloud synchronization.
+- Data belongs to the current browser profile and may persist after the tab closes. Clearing site storage or browser cleanup can remove work; export a local ZIP backup to retain it.
+- Share links encode selected content in a URL fragment, not the HTTP request. Anyone with the full link can decode the data; links can remain in browser or clipboard history and messaging tools.
+- Downloads and ZIP backups are generated locally. Storage and synchronization at the chosen destination depend on the user's device software.
+- The app loads static assets from hosting/CDN/font providers and requests anonymous GoatCounter pageview analytics. Editor content is not attached to analytics requests. Ordinary network request metadata is visible to providers.
+- CPI Helper is a separate extension that reads SAP trace data and presents a transfer confirmation. Users choose content and destination.
+- Stylesheets that explicitly request external resources may make network requests.
+- Self-hosting is supported; removing analytics does not automatically remove CDN requests. First load requires required assets; offline reload is not guaranteed.
 
 ## Documentation
-- [Architecture](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/ARCHITECTURE.md): module layout, build pipeline, critical constraints.
-- [CPI simulation deep-dive](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TRANSFORM.md): how the cpi: namespace is rewritten to js: at runtime for Saxon-JS interception.
-- [Features reference](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/features.md): 200+ features with file locations.
-- [Examples catalog](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/examples-data.md): 61 built-in examples across 6 categories.
-- [Development guide](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/DEVELOPMENT.md): local setup, browser debugging.
-- [Testing guide](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TESTING.md): Playwright E2E patterns.
+
+- [Usage guide](https://xsltdebugx.pages.dev/guide.html): SAP CPI and CPI Helper workflow, Standard runtime, XPath mode, local storage, and privacy.
+
+- [Architecture](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/ARCHITECTURE.md): module layout, build pipeline, and local storage.
+- [CPI simulation](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TRANSFORM.md): supported setters, parameter binding, runtime profiles, rewriting, and error mapping.
+- [Features](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/features.md): feature inventory with implementation pointers.
+- [Examples](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/examples-data.md): XSLT, XPath, and CPI examples and contribution schema.
+- [Development](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/DEVELOPMENT.md): Node.js setup and local serving.
+- [Testing](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TESTING.md): Playwright workflows.
 
 ## Limitations
-- XSLT 1.0 and 2.0 are not supported — Saxon-JS 2 targets XSLT 3.0 only.
-- No server-side execution — everything runs in the browser; large documents may be slow.
-- CPI simulation covers `cpi:setHeader` and `cpi:setProperty` only; `getHeader`/`getProperty` are not extension functions (use `xsl:param` binding instead).
-- Share URL encodes the full session; very large stylesheets may exceed browser URL limits (~2 KB).
-- No file-system persistence — work is saved to `localStorage` only; clearing browser storage loses the session.
+
+- Simulates one mapping step, not a full SAP tenant. Validate the result in the target CPI runtime.
+- Targets XSLT 3.0 and XPath 3.1 through Saxon-JS 2; older stylesheet compatibility depends on the features used.
+- Debugging uses xsl:message and output inspection; there are no template-stepping or variable breakpoints.
+- Reads use declared xsl:param values, not cpi:getHeader/cpi:getProperty extension functions.
+- Large inputs can be slow; long share links can be impractical. XPath cases are transferable in workspace ZIP backups.
 
 ## Optional
+
 - [Contributing](https://github.com/linusdevx/XSLTDebugX/blob/main/CONTRIBUTING.md)
 - [Security policy](https://github.com/linusdevx/XSLTDebugX/blob/main/SECURITY.md)
-- [License (AGPL-3.0)](https://github.com/linusdevx/XSLTDebugX/blob/main/LICENSE)
+- [License](https://github.com/linusdevx/XSLTDebugX/blob/main/LICENSE)

@@ -1,11 +1,16 @@
 let exActiveCat = 'all';
-let exAutoRunChecked = false;
+let exampleLoadGeneration = 0;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const count = document.getElementById('helpExampleCount');
+  if (count) count.textContent = Object.keys(EXAMPLES).length + ' examples';
+});
 
 function renderExSidebar() {
   const sidebar = document.getElementById('exSidebar');
   if (!sidebar) return;
 
-  const allExamples = Object.values(EXAMPLES);
+  const allExamples = Object.values(EXAMPLES).filter(ex => isCpiRuntimeProfile() || ex.cat !== 'cpi');
   const total = allExamples.length;
 
   let html = '<div class="ex-sidebar-label">Categories</div>';
@@ -24,25 +29,28 @@ function renderExSidebar() {
   reinitIcons(sidebar);
 }
 
+let _exModalReturnFocus = null;
+
 function openExModal() {
-  document.getElementById('exModalBackdrop').classList.add('open');
+  _exModalReturnFocus = document.activeElement;
+  document.getElementById('exModalBackdrop')?.classList.add('open');
   document.body.classList.add('modal-open');
-  document.getElementById('exModalSearch').value = '';
-  const savedAutoRun = localStorage.getItem('xdebugx-auto-run-examples') === 'true';
-  exAutoRunChecked = savedAutoRun;
-  const checkbox = document.getElementById('exAutoRunCheckbox');
-  if (checkbox) checkbox.checked = savedAutoRun;
+  const searchEl = document.getElementById('exModalSearch');
+  if (searchEl) searchEl.value = '';
   exActiveCat = modeManager.isXpath ? 'xpath' : 'all';
   // Force fresh render — examples list / icons may have changed since last open.
   _exRendered = false;
   renderExSidebar();
   renderExGrid();
-  requestAnimationFrame(() => document.getElementById('exModalSearch').focus());
+  requestAnimationFrame(() => document.getElementById('exModalSearch')?.focus());
 }
 
 function closeExModal() {
-  document.getElementById('exModalBackdrop').classList.remove('open');
+  document.getElementById('exModalBackdrop')?.classList.remove('open');
   document.body.classList.remove('modal-open');
+  const returnFocus = _exModalReturnFocus;
+  _exModalReturnFocus = null;
+  requestAnimationFrame(() => returnFocus?.isConnected && returnFocus.focus());
 }
 
 // `var` keeps it on window so inline onclick="handleModalBackdropClick(event)" resolves at top level.
@@ -50,9 +58,20 @@ var handleModalBackdropClick = _makeBackdropClose('exModalBackdrop', closeExModa
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    closeExModal();
-    if (typeof closeShareModal === 'function') closeShareModal();
-    if (typeof closeHelpModal  === 'function') closeHelpModal();
+    const dialogs = [
+      ['explorerActionBackdrop', () => closeExplorerActionDialog()],
+      ['incomingShareBackdrop', () => { void cancelIncomingShare(); }],
+      ['invalidShareBackdrop', () => closeInvalidShareDialog()],
+      ['sessionConflictBackdrop', () => closeSessionConflictDialog()],
+      ['backupImportBackdrop', () => closeBackupImportDialog()],
+      ['workspaceSettingsBackdrop', () => closeWorkspaceSettings()],
+      ['aboutBackdrop', () => closeAboutDialog()],
+      ['shareModalBackdrop', () => closeShareModal()],
+      ['helpModalBackdrop', () => closeHelpModal()],
+      ['exModalBackdrop', () => closeExModal()],
+    ];
+    const active = dialogs.find(([id]) => document.getElementById(id)?.classList.contains('open'));
+    if (active) { e.preventDefault(); active[1](); }
     return;
   }
   // Ctrl+Enter / Cmd+Enter → mode-aware run (works even when KV inputs have focus).
@@ -79,7 +98,7 @@ function filterExamples() {
   if (!_exRendered) { renderExGrid(); return; }
   const wrap  = document.getElementById('exGridWrap');
   if (!wrap) return;
-  const query = (document.getElementById('exModalSearch').value || '').toLowerCase().trim();
+  const query = (document.getElementById('exModalSearch')?.value || '').toLowerCase().trim();
   let visibleCount = 0;
 
   wrap.querySelectorAll('.ex-grid').forEach(grid => {
@@ -105,7 +124,8 @@ function filterExamples() {
     grid.style.display = sectionVisible ? '' : 'none';
   });
 
-  document.getElementById('exModalCount').textContent =
+  const countEl = document.getElementById('exModalCount');
+  if (countEl) countEl.textContent =
     visibleCount + ' example' + (visibleCount !== 1 ? 's' : '');
 
   // No-results placeholder — kept around and toggled.
@@ -127,20 +147,22 @@ function filterExamples() {
 let _exRendered = false;
 
 function renderExGrid() {
-  const query  = (document.getElementById('exModalSearch').value || '').toLowerCase().trim();
+  const query  = (document.getElementById('exModalSearch')?.value || '').toLowerCase().trim();
   const wrap   = document.getElementById('exGridWrap');
 
   const groups = {};
   const keys = [];
   Object.keys(EXAMPLES).forEach(k => {
     const ex = EXAMPLES[k];
+    if (!isCpiRuntimeProfile() && ex.cat === 'cpi') return;
     if (exActiveCat !== 'all' && ex.cat !== exActiveCat) return;
     if (query && !ex.label.toLowerCase().includes(query) && !ex.desc.toLowerCase().includes(query)) return;
     keys.push(k);
     (groups[ex.cat] = groups[ex.cat] || []).push(k);
   });
 
-  document.getElementById('exModalCount').textContent = keys.length + ' example' + (keys.length !== 1 ? 's' : '');
+  const exCountEl = document.getElementById('exModalCount');
+  if (exCountEl) exCountEl.textContent = keys.length + ' example' + (keys.length !== 1 ? 's' : '');
 
   if (!keys.length) {
     wrap.innerHTML = '<div class="ex-no-results">No examples match your search.</div>';
@@ -163,15 +185,15 @@ function renderExGrid() {
       // ex.icon is a Lucide name [a-z-]+ and k is a bundled key [a-zA-Z0-9]+ —
       // both internal. Add escapes if external sources ever feed this template.
       html += `
-        <div class="ex-card" data-ex-key="${k}" style="--card-accent:${accent}" onclick="loadExample('${k}')">
+        <div class="ex-card" role="button" tabindex="0" data-ex-key="${k}" style="--card-accent:${accent}" aria-label="${escHtml(ex.label)}: ${escHtml(ex.desc)}" onclick="loadExample('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadExample('${k}')}">
           <div class="ex-card-top">
             <span class="ex-card-icon"><i data-lucide="${ex.icon}" width="16" height="16"></i></span>
             <span class="ex-card-name">${escHtml(ex.label)}</span>
           </div>
           <div class="ex-card-desc">${escHtml(ex.desc)}</div>
+          <div class="ex-card-detail">${escHtml(exampleDifficulty(ex))} · ${escHtml(exampleOutputSummary(ex))}</div>
           <div class="ex-card-footer">
-            <span class="ex-card-tag">${escHtml(catDef.label)}</span>
-            <span class="ex-card-load">Load →</span>
+            <span class="ex-card-load">Load &amp; run <span aria-hidden="true">→</span></span>
           </div>
         </div>`;
     });
@@ -184,9 +206,26 @@ function renderExGrid() {
 }
 
 // Load an example.
-function loadExample(key) {
+async function loadExample(key) {
   const ex = EXAMPLES[key];
   if (!ex) return;
+  const generation = ++exampleLoadGeneration;
+  const targetType = ex.xpathExpr ? 'xpath' : 'xslt';
+  const needsCpiProfile = ex.cat === 'cpi' && !isCpiRuntimeProfile();
+
+  // Commit the current item before detaching. The example itself is temporary
+  // and must never become an implicit edit to a named session or playground.
+  try {
+    await flushPendingSave();
+  } catch (error) {
+    clog(`Could not save the current item before opening the example: ${error.message}`, 'error');
+    return;
+  }
+  if (generation !== exampleLoadGeneration) return;
+  cancelTransform(true);
+  sessionController.beginTemporary(targetType, ex.label);
+  sessionController.resetSourceMetadata(targetType);
+  if (needsCpiProfile) setRuntimeProfile('cpi', { save: false, log: false });
 
   // Switch mode based on example type BEFORE loading content.
   try {
@@ -196,6 +235,7 @@ function loadExample(key) {
     } else if (!ex.xpathExpr && modeManager.isXpath) {
       modeManager.setMode('XSLT');
       if (typeof clearXPathResults === 'function') clearXPathResults();
+      if (typeof _syncXPathInput === 'function') _syncXPathInput('');
       clog('Switched to XSLT mode', 'info');
     }
   } catch (e) {
@@ -222,6 +262,7 @@ function loadExample(key) {
   eds.out?.updateOptions({ readOnly: false });
   eds.out?.setValue('');
   eds.out?.updateOptions({ readOnly: true });
+  resetOutputRunState();
   renderOutputKV({}, {});
 
   // KV panels are hidden in XPath mode.
@@ -243,36 +284,32 @@ function loadExample(key) {
   window._lastExampleKey = key;
 
   if (ex.xpathExpr) {
-    const colRight = document.getElementById('colRight');
-    if (colRight.classList.contains('collapsed')) colRight.classList.remove('collapsed');
-    setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 250);
     const xpathInput = document.getElementById('xpathInput');
     if (xpathInput) {
       if (typeof _syncXPathInput === 'function') _syncXPathInput(ex.xpathExpr);
       else xpathInput.value = ex.xpathExpr;
-      if (exAutoRunChecked) {
-        clog(`Example loaded: "${ex.label}" — XPath pre-filled, running…`, 'success');
-        setTimeout(() => { if (typeof runXPath === 'function') runXPath(); }, 350);
-      } else {
-        clog(`Example loaded: "${ex.label}" — XPath pre-filled, ready to run`, 'success');
-      }
     }
     if (typeof renderXPathHints === 'function') renderXPathHints(ex.xpathHints ?? null);
+    clog(`Example loaded: "${ex.label}" — XPath pre-filled, running…`, 'success');
   } else {
-    const colRight = document.getElementById('colRight');
-    if (!colRight.classList.contains('collapsed')) {
-      colRight.classList.add('collapsed');
-      setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 250);
-    }
     if (typeof renderXPathHints === 'function') renderXPathHints(null);
-    if (exAutoRunChecked) {
-      clog(`Example loaded: "${ex.label}" ✓ Running…`, 'success');
-      setTimeout(() => { if (typeof runTransform === 'function') runTransform(); }, 350);
-    } else {
-      clog(`Example loaded: "${ex.label}" ✓ Ready to run`, 'success');
-    }
+    clog(`Example loaded: "${ex.label}" ✓ Running…`, 'success');
   }
 
   if (typeof updateXMLValidationBadge === 'function') updateXMLValidationBadge();
-  scheduleSave();
+  setSaveIndicator('temporary');
+  if (generation !== exampleLoadGeneration) return;
+  if (ex.xpathExpr) { if (typeof runXPath === 'function') await runXPath(); }
+  else { if (typeof runTransform === 'function') await runTransform(); }
+}
+
+// Example card metadata.
+function exampleDifficulty(ex) {
+  return ex.difficulty || (ex.cat === 'advanced' || ex.cat === 'cpi' ? 'Advanced' : ex.cat === 'transform' ? 'Beginner' : 'Intermediate');
+}
+function exampleOutputSummary(ex) {
+  if (ex.expectedOutput) return ex.expectedOutput;
+  if (ex.xpathExpr) return 'Matched nodes or values';
+  const method = ex.xslt?.match(/<xsl:output[^>]*method=["']([^"']+)/)?.[1];
+  return method === 'text' ? 'Text output' : method === 'json' ? 'JSON output' : 'XML output';
 }

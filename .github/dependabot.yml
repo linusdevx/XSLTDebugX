@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # Dev dependencies — Playwright, Vite, http-server, esbuild.
-  # No runtime npm deps ship to users, so these are dev-tool hygiene only.
+  # Runtime dependencies (fflate, xmldom) and development tools
+  # (Playwright, Vite, http-server, esbuild).
   # PRs target `dev` so they flow through the normal dev → main review cycle.
   - package-ecosystem: npm
     directory: /

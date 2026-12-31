@@ -1,6 +1,6 @@
 # XSLTDebugX Development Guide
 
-Quick-start guide for local development, debugging, and testing XSLTDebugX.
+Local development and testing for the SAP CPI / Integration Suite XSLT debugger, CPI Helper trace imports, Standard XSLT runtime, and XPath 3.1 mode. See the [README](../../README.md) for workflows and [privacy](../../README.md#privacy-and-client-data).
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ Quick-start guide for local development, debugging, and testing XSLTDebugX.
 - **Git** — for cloning the repo
 - **A static HTTP server** — see [Running the App Locally](#running-the-app-locally)
 - **A modern browser** — Chrome, Firefox, Safari, or Edge
-- **Node.js** — required if you want to run tests or build for production; optional for local dev
+- **Node.js 24 and npm** — recommended, matching CI; required to install dependencies and generate the browser execution worker. Vite supports Node.js 20.19+ on the 20.x line or 22.12+ on later supported releases.
 
 ### Clone the Repository
 
@@ -30,13 +30,13 @@ git clone https://github.com/linusdevx/XSLTDebugX.git
 cd XSLTDebugX
 ```
 
-No build step needed for local dev (use `npm run serve` from `package.json`); `npm install` required if you want to run tests or build for production.
+Run `npm install` once, then `npm run serve`. The serve lifecycle generates `lib/execution-worker.js` before starting the static server; a full production build is not required for source development.
 
 ---
 
 ## Running the App Locally
 
-Choose any of these static HTTP server options:
+Use `npm run serve` for source development. Before using another static server below, install dependencies and run `node scripts/build-worker.mjs` to generate the worker. Production preview uses `npm run build` followed by `npm run preview`.
 
 ### Option 1: npm run serve (recommended)
 
@@ -44,7 +44,7 @@ After running `npm install` once, use the script defined in `package.json`:
 
 ```bash
 npm run serve
-# Runs `http-server -p 8000 -c-1`
+# Generates the execution worker, then runs `http-server -p 8000 -c-1`
 # Accepting connections at http://localhost:8000
 ```
 
@@ -63,21 +63,14 @@ python -m http.server 8000
 # Serving HTTP on 0.0.0.0 port 8000 (http://localhost:8000/)
 ```
 
-### Option 4: Python 2 (legacy)
-
-```bash
-python -m SimpleHTTPServer 8000
-# Serving HTTP on 0.0.0.0 port 8000 (http://localhost:8000/)
-```
-
-### Option 5: PHP
+### Option 4: PHP
 
 ```bash
 php -S localhost:8000
 # Development Server started at http://localhost:8000
 ```
 
-### Option 6: VS Code Live Server Extension
+### Option 5: VS Code Live Server Extension
 
 1. Install extension: `ritwickdey.LiveServer`
 2. Right-click `index.html` → **Open with Live Server**
@@ -160,9 +153,17 @@ true
 > kvData
 { headers: [{id: 1, name: 'X-Custom', value: 'test'}, ...], properties: [...] }
 
-// Check persisted session
-> JSON.parse(localStorage.getItem('xdebugx-session-v1'))
-{ xmlXslt: "<?xml...?>", xmlXpath: "<?xml...?>", xslt: "...", headers: [...], properties: [...], ... }
+// Check current runtime profile
+> runtimeProfile
+"cpi"  // or "standard"
+
+// Check active session (null = quick playground)
+> sessionController.getCurrentSession()
+{ id: "sess_abc", title: "My Mapping", ... }
+
+// Check IndexedDB sessions
+> await workspaceStore.listSessions({ type: 'xslt' })
+[{ id: "sess_abc", title: "My Mapping", source: {...} }, ...]
 
 // Check XPath history
 > _xpathHistory
@@ -187,42 +188,39 @@ Check that vendor libraries load correctly:
 - App code (`/js/*`, `/css/*`) — `Cache-Control: no-store`
 - Vendor (`/lib/*`) — `Cache-Control: public, max-age=604800` (7 days)
 
-### Storage Tab (localStorage)
+### Storage Tab (IndexedDB + localStorage)
 
-View persisted session data:
+View persisted workspace data:
 
+**IndexedDB (primary — workspace sessions, folders, settings):**
 1. DevTools → **Application** tab
-2. Left sidebar → **Storage** → **localStorage**
-3. Look for key: `xdebugx-session-v1`
-4. Click to view the JSON object
+2. Left sidebar → **Storage** → **IndexedDB** → **xsltdebugx-workspace**
+3. Explore object stores: `sessions`, `folders`, `drafts`, `settings`, `trash`
 
-Session contents (keys saved by `saveState()` in `js/state.js`):
-```json
-{
-  "xmlXslt": "<?xml version='1.0'?>...",        // XML in XSLT mode
-  "xmlXpath": "<?xml version='1.0'?>...",       // XML in XPath mode
-  "xslt": "<?xml version='1.0'?>...",           // XSLT stylesheet
-  "headers": [{"name": "X-Auth", "value": "token"}],
-  "properties": [],
-  "leftCollapsed": false,
-  "rightCollapsed": true,
-  "centerCollapsed": false,
-  "xpathExpr": "",
-  "xpathEnabled": false,
-  "lastExampleKey": null,
-  "savedAt": 1717200000000
-}
+**localStorage (preferences only — theme):**
+1. DevTools → **Application** tab → **localStorage**
+2. The legacy `xdebugx-session-v1` quick-playground draft key is abandoned — it is not read by the current app (drafts live in IndexedDB)
+
+Inspect via console:
+```javascript
+// List all workspace sessions
+await workspaceStore.listSessions({ type: 'xslt' });
+// Get the XSLT quick-playground draft
+await workspaceStore.getDraft('draft-xslt');
+// Get a setting
+await workspaceStore.getSetting('explorerOpen', true);
+// Storage usage
+await workspaceStore.getStorageStatus();
+```
+
+Clear workspace for a fresh start:
+```javascript
+// In DevTools Console
+await workspaceStore.deleteDatabase();
+location.reload();
 ```
 
 Note: the last transform output is **not** stored — it's recomputed on demand.
-
-Clear session for a fresh start:
-
-```javascript
-// In DevTools Console
-localStorage.removeItem('xdebugx-session-v1');
-location.reload();
-```
 
 ---
 
@@ -235,33 +233,33 @@ location.reload();
 3. **Open DevTools** (F12)
 4. **Edit a JavaScript file** in your editor (e.g., `js/transform.js`)
 5. **Refresh browser** (`Ctrl+R`)
-6. **See your changes immediately** (no build step!)
+6. **See main-thread source changes immediately**. If you edited `js/execution-worker.js` or `js/transform-core.js`, first run `node scripts/build-worker.mjs` and then reload.
 7. **Check DevTools Console** for any errors
 
 ### Example: Adding a New Helper Function
 
 ```javascript
-// js/transform.js
+// js/execution-worker.js
 
 // ════════════════════════════════════════════
 //  HELPERS
 // ════════════════════════════════════════════
 
 // Format a value for CPI parameter (copied from similar code)
-function _cpiStrVal(v) {
+function stringValue(v) {
   if (v == null) return '';
   if (typeof v === 'string' || typeof v === 'number') return String(v);
-  if (Array.isArray(v)) return v.map(_cpiStrVal).join('');
+  if (Array.isArray(v)) return v.map(stringValue).join('');
   if (v instanceof Node) return v.textContent ?? '';
   return String(v);
 }
 
-// Use it in runTransform()
+// Use it in the worker's per-run interceptor setup
 if (hasCPI) {
-  window.cpiSetHeader = (_exchange, name, value) => {
-    const nameStr = _cpiStrVal(name);
-    const valueStr = _cpiStrVal(value);
-    cpiCaptured.headers[nameStr] = valueStr;
+  self.cpiSetHeader = (_exchange, name, value) => {
+    const nameStr = stringValue(name);
+    const valueStr = stringValue(value);
+    captured.headers[nameStr] = valueStr;
     return '';
   };
 }
@@ -296,9 +294,9 @@ Before committing or submitting a PR, verify:
 
 - [ ] **XSLT Mode** — Load an example, run it, output appears without errors
 - [ ] **XPath Mode** — Toggle to XPath, enter expression, nodes highlight in XML
-- [ ] **Keyboard Shortcuts** — Ctrl+Enter runs, Ctrl+B toggles mode, Ctrl+T toggles theme
+- [ ] **Keyboard Shortcuts** — Ctrl+Enter runs, Ctrl+B toggles Explorer, Ctrl+, opens Settings, Ctrl+/ opens Help
 - [ ] **Theme Toggle** — Switch dark/light, colors update correctly in all panes
-- [ ] **localStorage Persistence** — Refresh browser, state is restored
+- [ ] **IndexedDB Persistence** — Refresh browser; mode drafts and named sessions are restored independently
 - [ ] **Headers/Properties** — Add rows, run transform, values inject as `xsl:param`
 - [ ] **CPI Simulation** — Test `cpi:setHeader`, `cpi:setProperty`; verify Headers/Properties bind as `<xsl:param>`
 - [ ] **File Operations** — Upload files, download output, drag-and-drop works
@@ -327,10 +325,13 @@ Before committing or submitting a PR, verify:
 - [ ] Comments explain complex logic
 - [ ] Variable names are clear and follow conventions (camelCase, `_privatePrefix`)
 - [ ] No hardcoded values — use constants defined at module top
+- [ ] Programmatic `setValue` calls wrapped with `_withSuppress(['save', 'validation'], fn)` (not bare `setValue`)
+- [ ] IndexedDB failures (`.catch`) use `logError(context, err)` for data-affecting operations, not `.catch(() => {})`
+- [ ] `scheduleSave()` not called for CSS-only layout state (column collapse, view mode)
 
 ### ✅ Examples Library
 
-- [ ] All 61 examples load without errors (current count is in `js/examples-data.js`)
+- [ ] All 66 examples load without errors (current count is in `js/examples-data.js`)
 - [ ] Example icons, labels, descriptions are correct
 - [ ] Categories filter correctly in modal
 - [ ] XPath hints display when loading XPath examples
@@ -341,7 +342,7 @@ Before committing or submitting a PR, verify:
 
 ### Issue: "Saxon-JS not ready yet"
 
-**Cause**: Saxon-JS library failed to load from CDN.
+**Cause**: The locally bundled lib/SaxonJS2.js failed to load. Monaco startup also depends on CDN assets.
 
 **Solution**:
 1. Check DevTools **Network** tab — does `lib/SaxonJS2.js` have a 200 status?
@@ -359,14 +360,16 @@ Before committing or submitting a PR, verify:
 3. If null, wait a few seconds for editors to initialize
 4. Check for JavaScript errors in the Console
 
-### Issue: localStorage data is not persisting
+### Issue: Workspace data is not persisting
 
-**Cause**: localStorage disabled in browser or private browsing mode.
+**Cause**: IndexedDB not available (private browsing, browser restriction, or storage blocked by another tab).
 
 **Solution**:
-1. Check: Settings → Privacy → disable "Always use private browsing"
-2. Or: Allow the site to store data → Settings → **Cookies and other site data**
-3. Check DevTools **Application** → **Storage** → localStorage is available
+1. Check the Settings modal (Ctrl+,) — the Storage section shows `x.x MB used` or an error message
+2. Open DevTools → **Application** → **IndexedDB** → look for `xsltdebugx-workspace`
+3. If blocked: close any other XSLTDebugX tabs, then reload
+4. Private/incognito mode: IndexedDB is in-session only — data is lost on tab close (this is expected)
+5. Check for `workspace-storage-blocked` events in Console
 
 ### Issue: Transform runs but output is empty
 
@@ -431,12 +434,12 @@ For transforms >500ms:
    <xsl:message>Processing <xsl:value-of select="count(//Record)"/> records...</xsl:message>
    ```
 
-2. **Enable "Show Spinner"** — Already enabled, min 300ms visible feedback
+2. **Watch the Run spinner and result duration** — the spinner is automatic; transforms use a cancellable worker with a configurable time limit in Settings.
 
 3. **Profile Saxon execution** — Use `performance.now()` in console:
    ```javascript
    const t0 = performance.now();
-   // ... trigger transform
+   await runTransform();
    const t1 = performance.now();
    console.log(`Transform took ${(t1 - t0).toFixed(1)}ms`);
    ```
@@ -457,19 +460,28 @@ XPath evaluation is generally fast, but large document selection can slow:
 
 ```javascript
 // Inspect live state
-window.eds              // { xml, xslt, out } Monaco instances
-window.kvData           // { headers: [...], properties: [...] }
-window.saxonReady       // true if Saxon-JS loaded
+eds                     // { xml, xslt, out } Monaco instances
+kvData                  // { headers: [...], properties: [...] }
+saxonReady              // true if Saxon-JS loaded
 window.modeManager      // { isXpath, setMode(), ... }
+window.sessionController// active session lifecycle
+window.workspaceStore   // IndexedDB adapter
+runtimeProfile          // 'cpi' | 'standard'
 
 eds.xml.getValue()      // Current XML content
 eds.xslt.getValue()     // Current XSLT content
 modeManager.isXpath     // true = XPath mode, false = XSLT mode
 
-// localStorage
-localStorage.getItem('xdebugx-session-v1')   // Session state
-localStorage.getItem('xdebugx-xpath-history') // Last 20 XPath expressions
-localStorage.clear()                           // Wipe and start fresh
+// IndexedDB
+await workspaceStore.listSessions()         // All sessions
+await workspaceStore.getDraft('draft-xslt') // Quick-playground XSLT draft
+await workspaceStore.getStorageStatus()     // Storage usage
+
+// localStorage (legacy quick-playground draft — abandoned, not read by the app)
+localStorage.getItem('xdebugx-session-v1')
+localStorage.clear()                        // Wipe localStorage only
+// Full clean start (deletes all IndexedDB data):
+await workspaceStore.deleteDatabase(); location.reload();
 ```
 
 ### Common Debugging Tasks
@@ -490,15 +502,17 @@ await new Promise(r => setTimeout(r, 2000));
 
 **"CPI headers not captured"**
 ```javascript
-console.log(window.kvData);         // Headers populated?
+console.log(kvData);                // Headers populated?
 console.log(modeManager.isXpath);  // Must be false — CPI is XSLT-only
 ```
 
 **"Storage won't restore"**
 ```javascript
-const stored = localStorage.getItem('xdebugx-session-v1');
-try { JSON.parse(stored); } catch(e) { console.error('Corrupt:', e); }
-localStorage.clear(); location.reload();  // Fresh start
+// Check IndexedDB draft
+const draft = await workspaceStore.getDraft('draft-xslt');
+console.log(draft);
+// Full clean start:
+await workspaceStore.deleteDatabase(); location.reload();
 ```
 
 **"XPath won't evaluate"**
@@ -515,8 +529,8 @@ console.log(JSON.stringify({
   xml: eds.xml.getValue(),
   xslt: eds.xslt.getValue(),
   mode: modeManager.isXpath ? 'XPATH' : 'XSLT',
-  kvData: window.kvData,
-  saxonReady: window.saxonReady
+  kvData,
+  saxonReady
 }, null, 2));
 ```
 
@@ -524,7 +538,7 @@ console.log(JSON.stringify({
 
 - **Pause on exception:** Console → ⚙️ → "Pause on exceptions"
 - **Local Overrides:** Sources → Overrides — edit files without reloading
-- **Useful breakpoints:** `runTransform()` in `transform.js`, `rewriteCPICalls()` in `transform.js`, `setMode()` in `mode-manager.js`
+- **Useful breakpoints:** `runTransform()` / `executeTransform()` in `transform.js`, `rewriteCPICalls()` in `transform-core.js`, and `setMode()` in `mode-manager.js`. Select the dedicated execution worker in DevTools to inspect CPI interceptors or Saxon's execution; regenerate the worker after editing its sources.
 
 ---
 

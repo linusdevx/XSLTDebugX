@@ -1,429 +1,93 @@
 ---
-description: "CPI simulation rewriting, Saxon-JS transform execution, namespace handling, param injection, error line mapping. Use when modifying transform.js, debugging CPI simulation, fixing namespace issues, updating interceptors."
-applyTo: "js/transform.js"
+description: "Saxon-JS worker execution, CPI namespace rewriting, parameter binding, output formatting, and error mapping."
+applyTo:
+  - "js/transform.js"
+  - "js/transform-core.js"
+  - "js/execution-worker.js"
 ---
 
 # Transform Module Guidelines
 
-## Purpose
+XSLTDebugX simulates one SAP Cloud Integration mapping step, runs general-purpose stylesheets in Standard XSLT runtime, and evaluates XPath independently. The separate [CPI Helper plugin](https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js) can provide trace context through a share URL. Processing runs in the browser; see the [README](../../README.md) for workflows and client-data privacy.
 
-Orchestrates XSLT transformation execution with SAP CPI runtime simulation:
-- Rewrites `cpi:` extension calls → `js:` namespace interceptors
-- Injects headers/properties as `xsl:param` values
-- Captures `cpi:setHeader` / `cpi:setProperty` output
-- Intercepts `xsl:message` traces
-- Manages Output Headers/Properties panels
+## Execution owners
 
-## Critical Components
+| File | Responsibility |
+| --- | --- |
+| `js/transform.js` | Run controls, preflight, worker lifecycle, parameters, output language and formatting, captured values, and result freshness |
+| `js/transform-core.js` | Shared `XSLTCore.cpiCallSource()`, `rewriteCPICalls()`, and `ensureJsExcluded()` helpers |
+| `js/execution-worker.js` | Worker DOM support, Saxon-JS execution, CPI interceptors, streamed messages, and structured errors |
+| `js/validate.js` | Input/CPI validation and error-line mapping to the original stylesheet |
+| `scripts/build-worker.mjs` | Bundles the worker and its xmldom dependency |
 
-### 1. rewriteCPICalls(xslt)
+`npm run serve` generates `lib/execution-worker.js` before starting the source server. After changing the worker or `transform-core.js`, regenerate it with `node scripts/build-worker.mjs` before reloading. `npm run build` generates the production worker and fingerprints it together with Saxon-JS. Keep source and build script order in sync.
 
-Rewrites XSLT to use Saxon-JS JavaScript extension functions.
+## Run lifecycle
 
-**Input:** Original XSLT with `cpi:` calls
-**Output:** `{ rewritten, hasCPI }` — `rewritten` is the (possibly modified) XSLT string; `hasCPI` is a boolean flag callers use to decide whether to install JS interceptors. When no `cpi:*` calls are present, the function returns `{ rewritten: <original xslt>, hasCPI: false }` (early return — no transformation).
+`runTransform()` guards readiness and concurrent execution, reads the active XML/XSLT, and runs `preflight()`. It captures the current model, runtime, and input headers/properties before awaiting `executeTransform()`.
 
-**Transformations (only when `hasCPI` is true):**
-1. Replace `xmlns:cpi="..."` → `xmlns:js="http://saxonica.com/ns/globalJS"` (or strip `xmlns:cpi` entirely if `xmlns:js` is already declared)
-2. Strip `cpi` from `exclude-result-prefixes` (if the resulting list is empty, the entire attribute is removed). NOTE: `js` is **not** added here — that's `ensureJsExcluded`'s job (called separately by `runTransform`).
-3. Rewrite function calls: `cpi:setHeader(` → `js:cpiSetHeader(`
-4. Same for `setProperty`
+`executeTransform()` creates a dedicated worker for the run. The worker evaluates the XPath `transform(map { ... })?output` function with stylesheet text, parsed source XML, and serialized delivery. The main thread receives output, elapsed time, computed CPI values, or a structured error. It terminates the worker and clears the timer after completion or failure.
 
-**Reads:** `cpi:getHeader` / `cpi:getProperty` are deliberately **not** simulated — CPI does not expose them. Headers/Properties are read by declaring `<xsl:param name="X"/>`, populated by `buildParamsXPath()` from the Headers/Properties panels.
+Cancel and mode/session transitions terminate the active worker. The configurable time limit defaults to 60 seconds. The Run spinner remains visible for at least 300 ms when execution started; validation failures do not incur that delay.
 
-**Comment/CDATA safety:** `_extractInsensitiveRegions()` swaps out `<!-- ... -->` and `<![CDATA[ ... ]]>` regions with placeholders before rewriting, then restores them. Placeholders preserve newline counts so Saxon-reported line numbers stay accurate.
+## CPI rewriting and capture
 
-**Why this works:**
-- Saxon-JS evaluates ALL function arguments before calling JS interceptors
-- Dynamic expressions (`concat()`, XPath paths, variables) are fully computed
-- No regex extraction of argument values needed
+CPI simulation applies only when the XSLT runtime is `cpi`; Standard runtime skips CPI preprocessing and parameter bindings. XPath evaluation does not use the CPI input panels.
 
-**Edge case:** If `xmlns:js` already exists in XSLT, don't duplicate it.
+`XSLTCore.cpiCallSource(xslt)` locates executable calls while ignoring XML comments, CDATA, XPath string literals, and nested XPath comments. `rewriteCPICalls(xslt)` returns `{ rewritten, hasCPI }`. If no supported calls are found, it returns the original stylesheet.
 
-### 2. ensureJsExcluded(xslt)
+For supported `cpi:setHeader` and `cpi:setProperty` calls, the rewriter selects an unused `xdCpi` prefix bound to `http://saxonica.com/ns/globalJS`, replaces executable calls with worker interceptors, and excludes the generated prefix from result namespaces. Existing user namespace declarations and literal text remain intact. `ensureJsExcluded()` is a compatibility helper for a user-authored `js` prefix; the worker does not call it as a separate preprocessing step.
 
-Prevents `js:` namespace from leaking into output. **Status: actively called** by `runTransform()` immediately after `rewriteCPICalls()` (transform.js ~L529, unconditionally — runs even when CPI rewriting did nothing, in case the user authored their own `xmlns:js`). This is the step that actually adds `js` to `exclude-result-prefixes`; `rewriteCPICalls` only strips `cpi`.
+The worker installs `self.cpiSetHeader` and `self.cpiSetProperty` for the run. Saxon evaluates their XPath arguments, and the worker converts the resulting values to strings with its local `stringValue` helper. Arrays are concatenated and DOM nodes use `textContent`. Captured dictionaries have null prototypes. Interceptors return an empty string and are removed in the worker's `finally` block.
 
-**Rule:** `exclude-result-prefixes` must include `js` to mirror CPI runtime
+Headers and properties are read through declared `xsl:param` names. `cpi:getHeader` and `cpi:getProperty` are not supported Cloud Integration setters. `$exchange` is a simulated placeholder, not a tenant exchange object.
 
-**Scenarios:**
-- No `xmlns:js` declared at all → no-op (early return)
-- `xmlns:js` declared, no `exclude-result-prefixes` → inject `exclude-result-prefixes="js"` on `<xsl:stylesheet>` / `<xsl:transform>`
-- `xmlns:js` declared, has `exclude-result-prefixes` → append `"js"` to value (de-duped)
+## Parameter binding
 
-**Critical:** Without this, output XML gets polluted with `xmlns:js="..."`.
+`buildParamsXPath()` constructs the `stylesheet-params` map used by the worker's `transform()` call. It supplies a dummy `exchange` parameter and named inputs from headers followed by properties.
 
-### 3. buildParamsXPath()
+- Names are trimmed and checked by `isValidNCName()`; invalid names are skipped with a warning.
+- Values remain strings, including whitespace; single quotes are doubled for XPath literals.
+- Duplicate names replace an earlier map entry rather than producing duplicate map keys. Later rows win, and properties take precedence over headers.
+- A user input named `exchange` replaces the dummy entry.
 
-Constructs Saxon-JS `stylesheet-params` map from Headers/Properties panels.
+Cast numeric parameters explicitly in a stylesheet when needed.
 
-**Format:**
-```javascript
-'stylesheet-params': map { 
-  QName('','exchange'): 'exchange',
-  QName('','SAPClient'): '100',
-  QName('','TargetSystem'): 'ECC'
-}
-```
+## Validation and error reporting
 
-**Validation:**
-- NCName check: params must start with letter/underscore
-- Invalid names skipped with console warning
-- Values escaped: single quotes doubled (`'` → `''`)
+`preflight()` checks XML/XSLT and, in CPI runtime, validates supported function names, argument counts, namespace declarations, and exchange binding. Hard errors prevent execution; missing result-prefix exclusion can produce a warning.
 
-**Always inject:** a dummy `exchange` stylesheet-param (`QName('','exchange'): 'exchange'`) so stylesheets that declare an `<xsl:param name="exchange"/>` don't error. All other params come solely from `kvData.headers` ++ `kvData.properties` (properties win on name collision; a warning is logged).
+Worker errors retain useful fields such as `xsltModule`, `xsltLineNr`, and string error-object values. The main thread first uses structured error information, then searches the original stylesheet for an expression from the message, and finally falls back to message line numbers. Runtime locations are labelled approximate because Saxon-JS can identify a nearby instruction or closing tag. The original stylesheet is never replaced by the rewritten buffer.
 
-**Note:** Do not confuse this `exchange` stylesheet-param with the `_exchange` argument passed to JS interceptors (see "JavaScript Interceptors" below). They are unrelated — `_exchange` is the implicit first argument Saxon-JS passes to every `js:` extension function call site, not a param injected here.
+Line locations remain best-effort: repeated expressions and engine-reported runtime locations can be ambiguous. Console links retain their originating editor, language mode, and item; they restore that mode before navigation and avoid targeting another item. Validation and execution preserve leading source lines. Test the actual failing expression and message rather than assuming every reported line identifies the exact instruction.
 
-### 4. JavaScript Interceptors
+## xsl:message
 
-Installed during transform if `cpi:` calls detected. Saxon-JS passes the implicit Saxon "context" object as the first argument (we name it `_exchange` — underscore prefix, **not** `$exchange`; the dollar sign is XPath syntax, not JavaScript). It's accepted but unused by these handlers.
+The worker temporarily intercepts Saxon's `console.log` messages beginning with `xsl:message: `. It posts each message immediately; `executeTransform()` displays it through `clog()` as an amber warning before the final outcome. The main thread's `console.log` is not patched. The worker restores its original logger in `finally`.
 
-```javascript
-window.cpiSetHeader = (_exchange, name, value) => {
-  cpiCaptured.headers[_cpiStrVal(name)] = _cpiStrVal(value);
-  return '';  // Empty string return mirrors CPI
-};
-```
+`terminate="yes"` halts execution. Its termination message is logged as a warning, while the output state records failure and retains any previous successful result. XPath has no `xsl:message` instruction.
 
-**Value coercion:** `_cpiStrVal()` handles Saxon-JS types (nodes, arrays, objects) → strings. **It is defined as a closure inside `runTransform()`**, not a module-level helper — each transform run gets its own copy. If you need the same coercion elsewhere, hoist it deliberately rather than relying on a global.
+## Output display and downloads
 
-**Cleanup:** Restore previous `window.cpi*` functions (or `delete` them if previously absent) in the `finally` block after the transform completes.
+After a successful run, `transform.js` detects XML, valid JSON objects/arrays, or plain text. XML is automatically pretty-printed with `prettyXML()` from `panes.js` before entering the read-only Output editor. The formatter preserves mixed content, leaf text, CDATA, and `xml:space`; DTD or unsupported token structures remain intact.
 
-### 5. xsl:message Interception
+JSON and text keep the processor's exact serialization. JSON parsing is used only to detect its language, so large numbers and whitespace are not rewritten. Copy and Download use the displayed editor value: formatted XML, or original JSON/text. The badge and filename extension match the detected language.
 
-Saxon-JS logs messages as `console.log("xsl:message: <text>")`.
+For CPI runtime, computed headers/properties take precedence over pass-through input values. Standard runtime leaves output CPI panels empty. A successful empty result counts as completed output. Failures and cancellation retain the previous result with a status label. Changes to source, runtime, or input values mark the completed result stale.
 
-**Patch:**
-```javascript
-const _origConsoleLog = console.log;
-console.log = function(...args) {
-  const first = args[0];
-  if (typeof first === 'string' && first.startsWith('xsl:message: ')) {
-    _xslMessages.push(first.slice(13));
-  } else {
-    _origConsoleLog.apply(console, args);
-  }
-};
-```
+## Change and verification checklist
 
-The explicit `typeof first === 'string'` guard (rather than `args[0]?.startsWith(...)`) is intentional — Saxon-JS may call `console.log` with non-string first arguments (numbers, objects), and `?.startsWith` would throw `TypeError` on those.
-
-**Post-transform flush order:** Messages are flushed via `clog()` **before the final completion log on success and before the error log on failure** — this preserves natural execution order (trace → outcome) in the console panel. The patched `console.log` is restored in the `finally` block immediately after.
-
-**Special case:** `terminate="yes"` is logged as a warning (`xsl:message terminate="yes" — ...`), not an error.
-
-## Pre-flight Validation
-
-### CPI structural pre-flight (`validateCPIStructure`)
-
-Before `runTransform()` calls Saxon, `preflight()` (in `js/validate.js`) runs `validateCPIStructure(xsltSrc)` to catch the common CPI mistakes that would otherwise produce cryptic Saxon errors. Hard errors block the transformation; soft issues are logged as warnings.
-
-Hard errors (block):
-
-- **Unknown `cpi:` function.** Only `cpi:setHeader` and `cpi:setProperty` exist in real CPI. Anything else (`cpi:setHeaders`, `cpi:getHeader`, `cpi:doesNotExist`, …) is rejected with a message pointing at the offending line.
-- **Wrong arity.** `cpi:setHeader` and `cpi:setProperty` must take exactly 3 arguments: `($exchange, name, value)`.
-- **Missing `xmlns:cpi`.** If any `cpi:set*` call exists, `xmlns:cpi="http://sap.com/it/"` must be declared on the stylesheet root.
-- **Missing `<xsl:param name="exchange"/>`.** Required because `$exchange` is the first argument of every `cpi:set*` call. CPI binds the exchange object to this param at runtime.
-- **First arg not `$exchange`.** Catches calls where the user passed a literal or another variable.
-- **Wrong `xmlns:cpi` URI.** Must be exactly `http://sap.com/it/` — anything else (e.g. `http://sap.com/cpi`) will fail to deploy on real CPI.
-
-Warnings (don't block):
-
-- `cpi` missing from `exclude-result-prefixes` (the prefix may leak into output).
-
-Why pre-flight, not post-rewrite? `rewriteCPICalls` strips `xmlns:cpi` so Saxon-JS can call our JS interceptors. If a typo'd call (`cpi:setHeaders`) leaks past the rewriter, Saxon then reports "No namespace binding for prefix 'cpi'" — confusing because the user *did* declare it. Catching mistakes before any rewriting keeps the error message faithful to the user's source.
-
-## Modification Guidelines
-
-### Adding New CPI Functions
-
-Example: Add `cpi:deleteHeader` support
-
-1. **Update rewriteCPICalls:**
-   ```javascript
-   xslt = xslt.replace(/cpi:deleteHeader\s*\(/g, 'js:cpiDeleteHeader(');
-   ```
-
-2. **Add interceptor:**
-   ```javascript
-   window.cpiDeleteHeader = (_exchange, name) => {
-     const key = _cpiStrVal(name);
-     delete cpiCaptured.headers[key];
-     return '';
-   };
-   ```
-
-3. **Cleanup:**
-   ```javascript
-   _prevCpiDeleteHeader = window.cpiDeleteHeader;
-   // ... run transform ...
-   window.cpiDeleteHeader = _prevCpiDeleteHeader;
-   ```
-
-### Debugging Rewriting Issues
-
-**Check console for:**
-- `CPI extension calls detected — rewriting to js: namespace`
-- `Passing xsl:params: [list]`
-
-**Verify rewritten XSLT:**
-```javascript
-// Add temporary logging in runTransform():
-const { rewritten, hasCPI } = rewriteCPICalls(xsltSrc);
-if (hasCPI) {
-  console.log('--- REWRITTEN XSLT ---\n', rewritten);  // DEBUG
-  xsltSrc = rewritten;
-}
-```
-
-**Common issues:**
-- Regex doesn't match due to whitespace around `(`
-- `exclude-result-prefixes` injection fails if `<xsl:stylesheet>` is multiline
-- NCName validation rejects valid params with `.` or `-`
-
-### Error Line Mapping Fragility
-
-**Problem:** Saxon error line numbers refer to rewritten XSLT, not original.
-
-**Why it's hard:**
-- Rewriting adds/removes lines (`xmlns:js`, stripped `cpi` namespace)
-- XPath expressions in predicates can't be reliably line-mapped
-
-**Current mitigation:**
-- `findXPathExpressionLine()` searches original XSLT for error text
-- Only works for lines with unique text
-- Fails if expression appears multiple times
-
-**Don't:**
-- Rely on exact line numbers for complex errors
-- Add more rewriting steps (increases mapping drift)
-
-**Do:**
-- Keep error messages informative with context
-- Use `xsl:message` debugging instead of error line hunting
-
-### Performance Considerations
-
-**Spinner minimum duration:**
-- Run button shows spinner for minimum 300ms
-- Ensures visual feedback even for fast transforms
-- Only applied if Saxon was actually invoked (not on pre-flight failures)
-
-**Debouncing:**
-- Validation debounced at 800ms (handled by `panes.js`)
-- `persistSession()` also debounced at 800ms
-- Don't add transform debouncing (user expects immediate execution)
-
-### Memory Management
-
-**Cleanup required:**
-- Restore `console.log` after transform
-- Restore CPI interceptor functions
-- Clear `cpiCaptured` object
-- Reset error counters
-
-**Don't leak:**
-- Don't keep references to old XSLT strings
-- Don't accumulate `_xslMessages` across runs
-- Always restore `window.*` functions even on error
-
-## Testing Pattern
-
-**Unit-testable functions:**
-- `rewriteCPICalls(xslt)` — pure function, no side effects
-- `ensureJsExcluded(xslt)` — pure function
-- `isValidNCName(name)` — pure function
-- `buildParamsXPath()` — depends on `kvData` global
-
-**Integration testing:**
-1. Load example with CPI calls
-2. Add headers to input panels
-3. Run transform
-4. Verify Output Headers captured
-5. Check console for expected messages
-
-**Regression tests:**
-- Identity transform (no CPI)
-- CPI setHeader with static string
-- CPI setHeader with `concat()`
-- CPI setHeader with XPath expression
-- Invalid param names (skip with warning)
-- Namespace already declared edge cases
-
-## CPI Simulation in Mode Context
-
-### XPath Mode — CPI Disabled
-
-**Key Fact:** CPI simulation is **only available in XSLT mode**. XPath mode disables CPI functionality.
-
-**Why:**
-- XPath mode has no concept of "headers/properties" (XPath is pure expression evaluation)
-- The Headers and Properties UI panels are **hidden in XPath mode by `mode-manager.js`** (`updateUI()` toggles `display: none` based on `isXslt`); `kvData` itself is never cleared
-- The XPath evaluation path doesn't read `kvData` regardless of UI state — even if the panels were forced visible, edits would not feed into `xpath.js`
-
-**Behavior Summary:**
-
-| Element | XSLT Mode | XPath Mode |
-|---------|-----------|------------|
-| **Headers Panel** | Visible, editable | Hidden (CSS `display: none`) |
-| **Properties Panel** | Visible, editable | Hidden (CSS `display: none`) |
-| **CPI Functions** (`cpi:setHeader`, etc.) | Rewritten at runtime | Not applicable; Error if code includes `cpi:*` calls in XPath expression |
-| **CPI Rewriting** | Active: XSLT → JS namespace conversion | N/A |
-| **localStorage Persistence** | Headers/properties saved in `kvData` | XPath expressions saved in `_xpathHistory` (separate storage) |
-
-**Testing Pattern:**
-```javascript
-// ✅ CPI works correctly in XSLT mode
-await editor.switchToXslt();
-await editor.addHeader('X-MyHeader', 'test-value');
-await editor.runTransform();  // Headers passed to CPI interceptors
-
-// ❌ CPI is disabled in XPath mode
-await editor.switchToXpath();
-const headers = await editor.getHeaderCount();
-expect(headers).toBe(0);      // Headers panel not visible, kvData not accessible
-```
-
-**Error on CPI in XPath:**
-If XPath input contains `cpi:` namespace calls:
-```xslt
-xdebugx:cpi:setHeader('X-MyHeader', 'val')  // ❌ XSLT only
-```
-Result: Saxon XPath evaluator rejects `cpi:` namespace as undefined. No graceful fallback.
-
----
-
-## Error Line Mapping Across Modes
-
-### Mapping Stability After Mode Switches
-
-**Question:** Are error line numbers preserved when switching between XSLT and XPath modes?
-
-**Answer: Yes, with caveats.**
-
-**How it works:**
-1. XSLT mode: Rewriting (`rewriteCPICalls` + `ensureJsExcluded`) happens **inside `runTransform()` against a local string** (`_xsltRewritten` / `xsltSrc`). The rewritten XSLT is handed to Saxon-JS and discarded; it is **never written back to the editor model** (`eds.xslt` keeps the user's original source verbatim).
-2. Saxon error line numbers therefore refer to a transient rewritten buffer that no longer exists once the transform returns. `findXPathExpressionLine()` text-searches the **original** XSLT in the editor for the failing expression and remaps the line for highlighting.
-3. Mode switch to XPath / back to XSLT: only the Monaco model swaps (`xmlModelXslt` ↔ `xmlModelXpath`); the XSLT editor content is untouched, so the next run produces the same rewriting and same line mapping.
-
-**Safe Expectation:**
-- Error line numbers are consistent **for the same XSLT code within one session**
-- If you edit XSLT, rewriting happens again, and line mappings may shift
-- Line mapping fragility is unchanged by mode switching
-
-**Risky Case:**
-```javascript
-await editor.runTransform();   // XSLT errors on line 50 (rewritten XSLT)
-await editor.switchToXpath();  // Mode switch
-await editor.switchToXslt();   // Back to XSLT
-await editor.runTransform();   // Same error? Yes, if XSLT unchanged
-```
-
-If XSLT is edited between transforms:
-```javascript
-await editor.setXslt('/* modified XSLT */');
-await editor.runTransform();   // Line numbers may shift!
-```
-
-**Testing Pattern:**
-```javascript
-// ✅ Verify line numbers don't shift on mode switch (XSLT unchanged)
-const errors1 = await editor.getErrors();
-await editor.switchToXpath();
-await editor.switchToXslt();
-const errors2 = await editor.getErrors();
-expect(errors1).toEqual(errors2);  // Same errors, same line numbers
-
-// ❌ Line numbers may shift if XSLT modified
-const errors1 = await editor.getErrors();
-await editor.setXslt(newXslt);
-const errors2 = await editor.getErrors();
-// errors1[0].line !== errors2[0].line  — possible!
-```
-
----
-
-## Console.log Patching & xsl:message in Modes
-
-### How xsl:message Output Appears
-
-**In XSLT Mode:**
-```xslt
-<xsl:message>Transform started</xsl:message>
-```
-→ Captured by patched `console.log()` → Appears in **Console Panel** with type `'info'`
-
-**In XPath Mode:**
-```xslt
-(same <xsl:message>, but XPath evaluator doesn't have <xsl:message>)
-```
-→ XPath has no `<xsl:message>` element; only expressions
-→ Messages from XPath expressions **do not appear** in console
-→ Only return value of expression is shown in results
-
-**Key Differences:**
-
-| Feature | XSLT Mode | XPath Mode |
-|---------|-----------|------------|
-| **`<xsl:message>`** | ✅ Captured to console | N/A (no XSLT template) |
-| **`console.log()` patching** | Active (all transform runs) | N/A (no transform runs) |
-| **Output Messages** | From XSLT, debugged in console | XPath expression results only |
-| **Sidebar Console** | Populated after transform | Empty (message history auto-clears on mode switch) |
-
-**Testing Pattern - XSLT Mode:**
-```javascript
-await editor.switchToXslt();
-await editor.setXslt(`
-  <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
-    <xsl:template match="/">
-      <xsl:message>Debug: Starting transform</xsl:message>
-      <root/>
-    </xsl:template>
-  </xsl:stylesheet>
-`);
-await editor.runTransform();
-
-const messages = await editor.getConsoleMessages();
-expect(messages.some(m => m.msg.includes('Debug: Starting'))).toBe(true);  // ✅
-```
-
-**Testing Pattern - XPath Mode:**
-```javascript
-await editor.switchToXpath();
-await editor.setXPathInput('count(//Item)');
-const results = await editor.evaluateXPath();
-
-// ✅ Results shown as number, not message
-expect(results).toMatch(/^\d+/);  // E.g., "42"
-
-// Note: No console messages appear; XPath is pure computation
-```
-
----
-
-## Common Pitfalls
-
-**Don't:**
-- Modify `lib/SaxonJS2.js` (vendor file)
-- Add `xmlns:js` manually in XSLT (conflicts with rewriting)
-- Assume error line numbers are accurate
-- Call CPI interceptors directly from JS (only Saxon should invoke them)
-- Mutate `xsltSrc` after passing to Saxon
-- Attempt to use CPI functions in XPath mode (namespace error)
-- Assume `<xsl:message>` works in XPath mode (it doesn't)
-
-**Do:**
-- Always check `saxonReady` before running transform
-- Clear error counters at start of each run
-- Log CPI detection to console
-- Validate NCNames before building params
-- Clean up interceptors even on error path
-- Verify mode context before testing CPI or `<xsl:message>` features
-- Use `modeManager.isXslt` / `modeManager.isXpath` getters to assert current mode in timing-sensitive tests (there is no `getMode()` method on `ModeManager` — the public surface is the `isXslt`/`isXpath` boolean getters and `setMode(mode)` / `isMode(mode)`)
+- Preserve the user's source and mode-specific models.
+- Keep worker cleanup, cancellation, limits, and structured errors intact.
+- Test literal text, quoted strings/comments, namespace collisions, dynamic setter values, duplicate parameters, and `xsl:message` termination when changing CPI preprocessing.
+- Check XML formatting, exact JSON/text copy/download, previous-output retention, and stale-result state when changing rendering.
+- Regenerate the worker after worker/core changes, and verify the production bundle when changing packaging.
+- Run relevant Playwright workflows; the CI suite runs Chromium against `dist/`.
 
 ## References
 
+- [Architecture](ARCHITECTURE.md)
+- [Testing](TESTING.md)
 - [Saxon-JS JavaScript extension functions](https://www.saxonica.com/saxon-js/documentation/#!extensibility/js-calls)
-- [SAP CPI scripting API](https://help.sap.com/docs/cloud-integration/)
+- [SAP Cloud Integration documentation](https://help.sap.com/docs/cloud-integration/)
 - [XPath 3.1 specification](https://www.w3.org/TR/xpath-31/)
