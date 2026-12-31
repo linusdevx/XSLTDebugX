@@ -1,25 +1,25 @@
-# XSLTDebugX — SAP CPI / Integration Suite XSLT Debugger
+# XSLTDebugX — XSLT Debugger for SAP Integration Suite
 
 ![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white)
 
-> A browser-based XSLT debugger for **SAP Cloud Integration (CPI), part of SAP Integration Suite**. Reproduce mapping issues with XML, headers, and properties from CPI Helper traces; inspect output and `xsl:message` logs before deploying to your tenant. Choose **Standard XSLT** runtime for general-purpose XSLT development, or **XPath mode** to evaluate XPath 3.1 expressions against XML.
+> A browser-based XSLT debugger for **Cloud Integration in SAP Integration Suite**, commonly known as **SAP CPI**. Reproduce mapping issues with XML, headers, and properties from CPI Helper traces; inspect output and `xsl:message` logs before deploying to your tenant. Choose **Standard XSLT** runtime for general-purpose XSLT development, or **XPath mode** to evaluate XPath 3.1 expressions against XML.
 
 **[Try XSLTDebugX](https://xsltdebugx.pages.dev)** · **[CPI Helper integration](https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js)**
 
 **Your client XML and XSLT are processed locally. XSLTDebugX does not upload your editor content or store your mappings on its servers.** Drafts and saved sessions live in your browser. See [Privacy and Client Data](#privacy-and-client-data) for storage, sharing, and network details.
 
-## Built for SAP CPI Developers
+## Built for SAP Integration Suite Developers
 
 Debugging an iFlow mapping often means collecting XML input, the stylesheet, headers, and exchange properties, changing the mapping, and deploying again to inspect the result. XSLTDebugX puts that context into one browser workspace so you can reproduce a case, inspect the output, and iterate locally.
 
-- **SAP Cloud Integration runtime** — simulate input headers and exchange properties through `xsl:param` bindings; capture values written by `cpi:setHeader` and `cpi:setProperty`.
+- **Cloud Integration runtime** — select **SAP IS** to simulate input headers and exchange properties through `xsl:param` bindings; capture values written by `cpi:setHeader` and `cpi:setProperty`.
 - **CPI Helper integration** — bring selected trace data and the mapping stylesheet into XSLTDebugX from a highlighted XSLT step.
 - **Debugging feedback** — inspect transformed XML, JSON, or text, output headers/properties, validation errors, and `xsl:message` logs.
 - **Local cases** — save named mappings, organize folders, favorite useful cases, and export ZIP backups without an account.
 
-This simulates a single mapping step. Validate the final mapping in your CPI development tenant before deployment to production.
+This simulates a single mapping step. Validate the final mapping in your Cloud Integration development tenant before deployment to production.
 
-![SAP CPI mapping workspace with XML, XSLT, output, headers, properties, and console](docs/screenshots/hero-xslt-mode.png)
+![SAP Integration Suite mapping workspace with XML, XSLT, output, headers, properties, and console](docs/screenshots/hero-xslt-mode.png)
 
 ## CPI Helper Integration
 
@@ -30,7 +30,7 @@ The community-maintained **[CPI Helper Chrome extension](https://github.com/dbec
 3. Choose **Debug XSLT Steps**. The plugin highlights XSLT Mapping steps with available trace data.
 4. Click a highlighted step and select **Debug Externally**.
 5. Review the destination and select which **Message Body, XSLT Script, Headers, and Properties** to include; confirm the transfer.
-6. XSLTDebugX opens an incoming-share dialog. Preview the case temporarily or save an explicit local copy, then run it using the SAP Cloud Integration runtime.
+6. XSLTDebugX opens an incoming-share dialog. Preview the case temporarily or save an explicit local copy, then run it using the **SAP IS** runtime for Cloud Integration simulation.
 
 The plugin encodes selected data as a compressed URL fragment beginning with **#share/**. XSLTDebugX decodes it in the receiving browser; the fragment is not sent in the HTTP request to the hosting server. The plugin supports a custom IDE URL, such as a self-hosted deployment. Headers and properties are optional selections, so include them when reproducing a context-dependent mapping.
 
@@ -38,9 +38,9 @@ CPI Helper is maintained separately. Availability depends on captured trace data
 
 ## Standard XSLT Runtime
 
-For general XML transformation work, select **Standard** in the runtime switcher (or **Settings → XSLT runtime → Standard XSLT**). This provides an XML → XSLT → Output workflow with the same Saxon-JS engine, cancellable worker execution, editor tools, validation, and `xsl:message` debugging, while hiding CPI headers and properties. Use it for XML transformations, JSON/text output, learning XSLT, and testing stylesheets outside SAP.
+For general XML transformation work, select **Standard** in the runtime switcher (or **Settings → XSLT runtime → Standard XSLT**). This provides an XML → XSLT → Output workflow with the same Saxon-JS engine, cancellable worker execution, editor tools, validation, and `xsl:message` debugging, while hiding Cloud Integration headers and properties. Use it for XML transformations, JSON/text output, learning XSLT, and testing stylesheets outside SAP.
 
-The runtime profile belongs to the XSLT case. Switching to Standard preserves your CPI inputs; switching back restores the Cloud Integration panels. Debugging uses logs and output inspection; template stepping and variable breakpoints are not available.
+The runtime profile belongs to the XSLT case. Switching to Standard preserves your Cloud Integration inputs; switching back restores the Cloud Integration panels. Debugging uses logs and output inspection; template stepping and variable breakpoints are not available.
 
 ## XPath 3.1 Mode
 
@@ -54,7 +54,7 @@ Choose **XPath** to evaluate expressions against XML without running a styleshee
 
 ![XPath mode with matching XML nodes and query results](docs/screenshots/xpath-mode.png)
 
-See the [usage guide](guide.html) for step-by-step workflows, supported CPI behavior, and local workspace tools.
+See the [usage guide](guide.html) for step-by-step workflows, supported Cloud Integration behavior, and local workspace tools.
 
 ## Quick Start
 
@@ -62,7 +62,7 @@ See the [usage guide](guide.html) for step-by-step workflows, supported CPI beha
 
 Open **[xsltdebugx.pages.dev](https://xsltdebugx.pages.dev)** in a modern browser. No account or installation is required to use XSLTDebugX; the CPI Helper workflow requires the separate extension.
 
-### Try a CPI mapping
+### Try a Cloud Integration mapping
 
 1. Open **Examples → SAP CPI Patterns → CPI Headers & Properties (Complete)**.
 2. Inspect the supplied XML, XSLT, and input headers/properties.
@@ -128,7 +128,7 @@ Execution is local once required assets have loaded. Offline reload is not guara
 - **Monaco Editor** — XML/XSLT highlighting, inline validation, format/minify, word wrap, drag-and-drop loading, and pane downloads.
 - **Console** — timestamped `xsl:message` logs, error details, search, type filtering, and minimize/restore controls.
 - **Explorer** — named XSLT and XPath cases, folders, search, favorites, duplicate/move, Trash, and restore.
-- **Examples** — searchable transformation, aggregation, format conversion, XSLT 3.0, SAP CPI, and XPath categories.
+- **Examples** — searchable transformation, aggregation, format conversion, XSLT 3.0, Cloud Integration mapping patterns, and XPath categories.
 - **Local persistence** — browser-local drafts and named cases; no account or service-side session storage.
 - **Backup and restore** — export workspace ZIP files and import as new copies without overwriting existing sessions.
 - **Sharing** — XSLT, XML, headers, properties, and runtime profile in a URL; recipients choose a temporary preview or explicit local copy. XPath expressions are not included in Share URLs.
@@ -139,9 +139,9 @@ Execution is local once required assets have loaded. Offline reload is not guara
 
 See the [feature reference](.github/docs/reference/features.md) for implementation details.
 
-## CPI Cheat Sheet
+## Cloud Integration Cheat Sheet
 
-Choose the **SAP Cloud Integration** runtime. Declare input names as `xsl:param` values and use the supported setters to capture output headers and properties. For the following XML and an input header named **SAPClient**, this stylesheet produces a result and captures two output values:
+Choose the **SAP IS** runtime for Cloud Integration simulation. Declare input names as `xsl:param` values and use the supported setters to capture output headers and properties. For the following XML and an input header named **SAPClient**, this stylesheet produces a result and captures two output values:
 
 ```xml
 <Order><Id>42</Id><Amount>1500</Amount></Order>
@@ -166,6 +166,8 @@ Choose the **SAP Cloud Integration** runtime. Declare input names as `xsl:param`
 **$exchange** is a simulated placeholder, not a tenant exchange object. Headers and properties are strings; cast numeric parameters explicitly when needed. Reads use parameters, not `cpi:getHeader` or `cpi:getProperty` extension functions. **`xsl:message` terminate="yes"** intentionally halts execution and is logged as a warning. See the [transform guide](.github/docs/TRANSFORM.md) for rewriting and line mapping.
 
 ## FAQ and Troubleshooting
+
+**Is this a SAP CPI XSLT debugger?** Yes. SAP CPI is the familiar name many developers still use for Cloud Integration in SAP Integration Suite. Select **SAP IS** for its mapping simulation. Existing names such as **CPI Helper**, **SAP CPI Patterns**, and the `cpi:` extension namespace retain their original names.
 
 **Can I debug an entire iFlow?** The app simulates one XSLT mapping step. Reproduce steps individually, or copy output into the next case. It does not emulate a full SAP tenant.
 
