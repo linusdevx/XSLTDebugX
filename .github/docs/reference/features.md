@@ -7,7 +7,7 @@ applyTo:
 
 # XSLTDebugX Feature Inventory & API Reference
 
-> Complete catalog of all 200+ features across the codebase
+> Feature reference for the SAP CPI / Integration Suite XSLT debugger, CPI Helper trace integration, Standard XSLT runtime, and XPath 3.1 evaluator. See the [README](../../../README.md) for workflows and [client-data privacy](../../../README.md#privacy-and-client-data).
 
 ## Quick Feature Lookup
 
@@ -298,7 +298,7 @@ applyTo:
 ### Storage Architecture
 - **Primary**: IndexedDB `xsltdebugx-workspace` — named sessions, folders, drafts, settings, trash
 - **Legacy**: localStorage `xdebugx-session-v1` — former quick-playground draft key, abandoned (not read by the current app; drafts now live in IndexedDB)
-- Named sessions survive browser restarts and private-browsing restrictions better than localStorage
+- Named sessions persist in the current browser profile until removed or browser storage is cleared; private browsing and storage restrictions can prevent persistence
 - See **Section 9** (Workspace & Session Management) for the full API
 
 ### Quick Playground Auto-Save (IndexedDB draft)

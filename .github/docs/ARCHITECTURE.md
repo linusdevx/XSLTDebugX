@@ -1,6 +1,6 @@
 # XSLTDebugX Architecture
 
-This document describes the structure, data flow, and design patterns of XSLTDebugX.
+XSLTDebugX is a SAP CPI / Integration Suite XSLT debugger with CPI Helper trace imports, Standard XSLT runtime for general-purpose stylesheets, and independent XPath 3.1 mode. This document describes its local execution, data flow, storage, and static build. Client source content is not uploaded to or stored on an application backend; see the [privacy section](../../README.md#privacy-and-client-data).
 
 ## Table of Contents
 
@@ -693,7 +693,7 @@ return model.getValue();
 
 ### 3. Saxon Readiness
 
-Always guard Saxon calls with `if (!saxonReady)`. Saxon loads async from CDN — buttons render before it's ready.
+Always guard Saxon calls with `if (!saxonReady)`. The locally bundled Saxon library loads during startup — buttons render before it's ready.
 
 ### 4. CPI Rewriting Fragility
 

@@ -1,6 +1,6 @@
 # XSLTDebugX Development Guide
 
-Quick-start guide for local development, debugging, and testing XSLTDebugX.
+Local development and testing for the SAP CPI / Integration Suite XSLT debugger, CPI Helper trace imports, Standard XSLT runtime, and XPath 3.1 mode. See the [README](../../README.md) for workflows and [privacy](../../README.md#privacy-and-client-data).
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ Quick-start guide for local development, debugging, and testing XSLTDebugX.
 - **Git** — for cloning the repo
 - **A static HTTP server** — see [Running the App Locally](#running-the-app-locally)
 - **A modern browser** — Chrome, Firefox, Safari, or Edge
-- **Node.js and npm** — required to install dependencies and generate the browser execution worker
+- **Node.js 24 and npm** — recommended, matching CI; required to install dependencies and generate the browser execution worker. Vite supports Node.js 20.19+ on the 20.x line or 22.12+ on later supported releases.
 
 ### Clone the Repository
 
@@ -342,7 +342,7 @@ Before committing or submitting a PR, verify:
 
 ### Issue: "Saxon-JS not ready yet"
 
-**Cause**: Saxon-JS library failed to load from CDN.
+**Cause**: The locally bundled lib/SaxonJS2.js failed to load. Monaco startup also depends on CDN assets.
 
 **Solution**:
 1. Check DevTools **Network** tab — does `lib/SaxonJS2.js` have a 200 status?

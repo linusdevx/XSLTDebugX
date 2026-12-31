@@ -1,6 +1,6 @@
 # Contributing to XSLTDebugX
 
-Welcome! XSLTDebugX is an open-source browser-based XSLT 3.0 IDE maintained by the community. This guide covers code style, commit format, PR workflow, and bug reporting.
+XSLTDebugX is an open-source XSLT debugger for SAP CPI / Integration Suite, with CPI Helper trace integration, Standard XSLT runtime for general-purpose stylesheets, and XPath 3.1 mode. Keep product descriptions in this priority order and preserve the [browser-local client-data model](README.md#privacy-and-client-data). This guide covers code style, commit format, PR workflow, and bug reporting.
 
 ## Table of Contents
 
@@ -258,7 +258,7 @@ Brief explanation.
 - [ ] Chrome + Firefox
 - [ ] E2E tests pass
 - [ ] No console errors
-- [ ] localStorage persists after refresh (or IndexedDB for workspace sessions)
+- [ ] IndexedDB drafts and workspace sessions persist after refresh
 
 Fixes #123
 ```

@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>XSLT, XPath &amp; SAP CPI Testing Guide – XSLTDebugX</title>
-  <meta name="description" content="Learn to run XSLT 3.0, query XML with XPath 3.1, simulate SAP CPI headers and properties, and save your work in XSLTDebugX.">
+  <title>SAP CPI / Integration Suite XSLT Debugging Guide — XSLTDebugX</title>
+  <meta name="description" content="Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0070f2">
   <link rel="canonical" href="https://xsltdebugx.pages.dev/guide.html">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="XSLT, XPath &amp; SAP CPI Testing Guide – XSLTDebugX">
-  <meta property="og:description" content="A practical guide to browser-local XSLT and XPath testing, CPI simulation, saved workspaces, and backups.">
+  <meta property="og:title" content="SAP CPI / Integration Suite XSLT Debugging Guide — XSLTDebugX">
+  <meta property="og:description" content="Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.">
   <meta property="og:url" content="https://xsltdebugx.pages.dev/guide.html">
   <meta property="og:image" content="https://xsltdebugx.pages.dev/og-image.png">
   <meta property="og:image:alt" content="The XSLTDebugX XML, XSLT and output workspace">
@@ -23,8 +23,8 @@
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "XSLT, XPath and SAP CPI testing with XSLTDebugX",
-    "description": "A practical guide to XSLT 3.0, XPath 3.1, SAP Cloud Integration simulation, and browser-local workspaces.",
+    "headline": "SAP CPI / Integration Suite XSLT Debugging Guide — XSLTDebugX",
+    "description": "Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.",
     "url": "https://xsltdebugx.pages.dev/guide.html",
     "dateModified": "2026-12-31",
     "author": {"@type": "Person", "name": "Sunil Pharswan", "url": "https://www.linkedin.com/in/sunilph/"},
@@ -32,13 +32,118 @@
     "inLanguage": "en"
   }
   </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is XSLTDebugX?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "XSLTDebugX is a free browser-based XSLT debugger for SAP Cloud Integration (CPI), part of SAP Integration Suite. CPI Helper can import selected mapping trace context. Standard XSLT runtime supports general-purpose stylesheets, and XPath mode evaluates XPath 3.1 expressions independently."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does XSLTDebugX support SAP Cloud Integration?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The Cloud Integration runtime simulates input headers, exchange properties, xsl:param binding, and cpi:setHeader/cpi:setProperty output capture for a single XSLT mapping step. It does not emulate an entire SAP tenant; validate mappings in your target CPI runtime."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does CPI Helper integrate with XSLTDebugX?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Enable the XSLTDebugX IDE plugin in CPI Helper, process a message in Trace Mode, and choose Debug XSLT Steps. Click a highlighted step, choose Debug Externally, select the body, stylesheet, headers, and properties to include, and confirm the destination. A compressed share URL opens a temporary preview or an explicit local copy in XSLTDebugX."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use XSLTDebugX outside SAP CPI?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Select Standard in the runtime switcher or choose Standard XSLT in Settings for general-purpose XML transformations and xsl:message debugging without CPI panels. The same Saxon-JS engine powers both XSLT runtime profiles."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I test XPath 3.1 expressions online?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. XPath mode independently evaluates expressions against XML, highlights matching nodes, shows values, provides standard namespace bindings and expression history, and supports Copy XPath. Named XPath cases can be saved locally and exported in workspace ZIP backups."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does XSLTDebugX upload or store client XML and XSLT?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. XSLTDebugX does not upload editor content or store client mappings on its servers. Transformations run in your browser. Drafts, sessions, folders, and workspace settings use browser-local IndexedDB; theme and small UI preferences use localStorage. The app does not synchronize work to other browsers or devices. Stylesheets that explicitly request external resources may make network requests."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What leaves my browser when I use XSLTDebugX?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The page requests static hosting, CDN, and font assets and anonymous GoatCounter pageview analytics; editor content is not attached to analytics requests. Share links encode selected content in URL fragments, which are not sent in HTTP requests to hosting, but anyone with the complete link can read the data. Downloads and backups are generated locally."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I save or remove local work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Save named XSLT and XPath cases in the Explorer and export workspace ZIP backups. Data is specific to the current browser profile and may remain after closing the tab. Clearing the site storage removes local work; export a backup first if you need to retain it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which XSLT and XPath versions does XSLTDebugX support?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The app targets XSLT 3.0 and XPath 3.1 using Saxon-JS 2. Older stylesheets may run through engine compatibility behavior when their features are supported. Check results against your target processor."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does XSLTDebugX work offline?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Execution is local once the app and required assets have loaded. Initial loading uses CDN dependencies, and offline reload is not guaranteed. Self-hosting is supported; external assets and analytics must be configured separately."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does XSLTDebugX require installation?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No installation or account is required to use the hosted app in a modern browser. The optional CPI Helper workflow requires the separate Chrome extension."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I step through XSLT templates?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Debugging uses xsl:message logs, validation, and output inspection. Template stepping and variable breakpoints are not available."
+      }
+    }
+  ]
+}
+  </script>
 </head>
 <body>
   <header><nav aria-label="Site"><a class="brand" href="/">XSLTDebugX</a><a class="launch" href="/">Open workspace →</a></nav></header>
   <main>
-    <h1>Test XSLT, XPath and CPI mappings in your browser</h1>
-    <p class="lead">XSLTDebugX is a free XSLT 3.0 editor and XPath 3.1 evaluator powered by Saxon-JS 2. Write a mapping, inspect the result, and keep your cases in a local workspace.</p>
-    <nav class="contents" aria-label="On this page"><a href="#xslt">Run XSLT</a><a href="#xpath">Query XML</a><a href="#cpi">Simulate CPI</a><a href="#workspace">Save and restore</a><a href="#questions">Common questions</a></nav>
+    <h1>Debug SAP CPI / Integration Suite XSLT mappings</h1>
+    <p class="lead">XSLTDebugX is a browser-based XSLT debugger for SAP Cloud Integration (CPI), part of SAP Integration Suite. Bring selected mapping traces from CPI Helper, inspect output and logs, and save cases locally. Choose Standard runtime for general-purpose XSLT, or XPath mode for independent XPath 3.1 evaluation.</p>
+    <nav class="contents" aria-label="On this page"><a href="#cpi-helper">CPI Helper</a><a href="#xslt">Run XSLT</a><a href="#xpath">Query XML</a><a href="#cpi">Simulate CPI</a><a href="#workspace">Save and restore</a><a href="#questions">Common questions</a></nav>
+    <section id="cpi-helper"><h2>Import CPI Helper mapping traces</h2><p>Enable the <a href="https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js">XSLTDebugX IDE plugin</a> in CPI Helper and process a message in Trace Mode. Choose Debug XSLT Steps, click a highlighted mapping step, then select Debug Externally. Review the destination and choose Message Body, XSLT Script, Headers, and Properties before confirming. The compressed share URL opens a temporary preview or explicit local copy in XSLTDebugX. The plugin supports a custom IDE URL; installed versions may differ from the linked dev source.</p></section>
     <section id="xslt">
       <h2>Run an XSLT 3.0 transformation</h2>
       <ol><li>Select <strong>XSLT</strong>. Choose <strong>Standard</strong> for an XML-only workflow or <strong>SAP IS</strong> (SAP Integration Suite · Cloud Integration simulation) for CPI inputs.</li><li>Paste or open your XML in <strong>Input</strong> and your stylesheet in <strong>Transform</strong>. You can also choose a built-in case from <strong>Examples</strong>.</li><li>Press <strong>Run XSLT</strong> or <strong>Ctrl+Enter</strong> (<strong>Cmd+Enter</strong> on Mac). Inspect <strong>Output</strong> and the <strong>Console</strong>.</li><li>Edit and run again. The result is marked stale when inputs change. A failed run preserves the previous successful result and explains its status.</li></ol>
@@ -71,11 +176,18 @@
     </section>
     <section id="questions">
       <h2>Common questions</h2>
-      <h3>Are transformations sent to a server?</h3><p>XSLT and XPath execute locally in the browser. XSLTDebugX does not upload editor contents to a transformation service. Stylesheets that explicitly request external resources may make network requests, and shared links contain the source data you include.</p>
-      <h3>Does the app work offline?</h3><p>Execution is local once the editor and its dependencies have loaded. Some page assets load from CDNs, so the first load needs a connection and a later offline reload is not guaranteed.</p>
-      <h3>Which language versions are supported?</h3><p>The app targets XSLT 3.0 and XPath 3.1 with Saxon-JS 2. Browser execution and CPI simulation can differ from a deployed SAP runtime; test mappings in the runtime where they will be used.</p>
-      <h3>Is installation or an account required?</h3><p>No. Open the app in a modern browser with JavaScript enabled. It is free and open source under the AGPL-3.0 license.</p>
-      <h3>What if the editor does not load?</h3><p>Check your connection and whether your network permits the editor CDN, then reload. Your saved workspace remains in the current browser profile. Avoid clearing site data unless you have exported a backup.</p>
+      <h3>What is XSLTDebugX?</h3><p>XSLTDebugX is a free browser-based XSLT debugger for SAP Cloud Integration (CPI), part of SAP Integration Suite. CPI Helper can import selected mapping trace context. Standard XSLT runtime supports general-purpose stylesheets, and XPath mode evaluates XPath 3.1 expressions independently.</p>
+      <h3>Does XSLTDebugX support SAP Cloud Integration?</h3><p>The Cloud Integration runtime simulates input headers, exchange properties, xsl:param binding, and cpi:setHeader/cpi:setProperty output capture for a single XSLT mapping step. It does not emulate an entire SAP tenant; validate mappings in your target CPI runtime.</p>
+      <h3>How does CPI Helper integrate with XSLTDebugX?</h3><p>Enable the XSLTDebugX IDE plugin in CPI Helper, process a message in Trace Mode, and choose Debug XSLT Steps. Click a highlighted step, choose Debug Externally, select the body, stylesheet, headers, and properties to include, and confirm the destination. A compressed share URL opens a temporary preview or an explicit local copy in XSLTDebugX.</p>
+      <h3>Can I use XSLTDebugX outside SAP CPI?</h3><p>Yes. Select Standard in the runtime switcher or choose Standard XSLT in Settings for general-purpose XML transformations and xsl:message debugging without CPI panels. The same Saxon-JS engine powers both XSLT runtime profiles.</p>
+      <h3>Can I test XPath 3.1 expressions online?</h3><p>Yes. XPath mode independently evaluates expressions against XML, highlights matching nodes, shows values, provides standard namespace bindings and expression history, and supports Copy XPath. Named XPath cases can be saved locally and exported in workspace ZIP backups.</p>
+      <h3>Does XSLTDebugX upload or store client XML and XSLT?</h3><p>No. XSLTDebugX does not upload editor content or store client mappings on its servers. Transformations run in your browser. Drafts, sessions, folders, and workspace settings use browser-local IndexedDB; theme and small UI preferences use localStorage. The app does not synchronize work to other browsers or devices. Stylesheets that explicitly request external resources may make network requests.</p>
+      <h3>What leaves my browser when I use XSLTDebugX?</h3><p>The page requests static hosting, CDN, and font assets and anonymous GoatCounter pageview analytics; editor content is not attached to analytics requests. Share links encode selected content in URL fragments, which are not sent in HTTP requests to hosting, but anyone with the complete link can read the data. Downloads and backups are generated locally.</p>
+      <h3>How can I save or remove local work?</h3><p>Save named XSLT and XPath cases in the Explorer and export workspace ZIP backups. Data is specific to the current browser profile and may remain after closing the tab. Clearing the site storage removes local work; export a backup first if you need to retain it.</p>
+      <h3>Which XSLT and XPath versions does XSLTDebugX support?</h3><p>The app targets XSLT 3.0 and XPath 3.1 using Saxon-JS 2. Older stylesheets may run through engine compatibility behavior when their features are supported. Check results against your target processor.</p>
+      <h3>Does XSLTDebugX work offline?</h3><p>Execution is local once the app and required assets have loaded. Initial loading uses CDN dependencies, and offline reload is not guaranteed. Self-hosting is supported; external assets and analytics must be configured separately.</p>
+      <h3>Does XSLTDebugX require installation?</h3><p>No installation or account is required to use the hosted app in a modern browser. The optional CPI Helper workflow requires the separate Chrome extension.</p>
+      <h3>Can I step through XSLT templates?</h3><p>Debugging uses xsl:message logs, validation, and output inspection. Template stepping and variable breakpoints are not available.</p>
     </section>
     <p><a class="launch" href="/">Start testing in XSLTDebugX →</a></p>
   </main>

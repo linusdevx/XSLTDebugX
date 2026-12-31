@@ -7,7 +7,9 @@ applyTo: "js/transform.js"
 
 ## Purpose
 
-Orchestrates XSLT transformation execution. When the CPI runtime profile is active, also handles SAP CPI runtime simulation:
+Orchestrates mapping execution for SAP Cloud Integration (CPI), part of SAP Integration Suite. The separate [CPI Helper plugin](https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js) can supply selected trace context through a share URL; execution remains local. Standard XSLT runtime uses the same engine for general-purpose stylesheets without CPI interception, while XPath mode is independent. See the [README](../../README.md) for workflows and client-data privacy.
+
+When the CPI runtime profile is active, handles mapping-step simulation:
 - Rewrites `cpi:` extension calls → `js:` namespace interceptors
 - Injects headers/properties as `xsl:param` values
 - Captures `cpi:setHeader` / `cpi:setProperty` output
@@ -270,7 +272,7 @@ if (hasCPI) {
 | **Properties Panel** | Visible, editable | Hidden (CSS `display: none`) |
 | **CPI Functions** (`cpi:setHeader`, etc.) | Rewritten at runtime | Not applicable; Error if code includes `cpi:*` calls in XPath expression |
 | **CPI Rewriting** | Active: XSLT → JS namespace conversion | N/A |
-| **localStorage Persistence** | Headers/properties saved in `kvData` | XPath expressions saved in `_xpathHistory` (separate storage) |
+| **Browser-local Persistence** | Headers/properties saved in `kvData` | XPath expressions saved in `_xpathHistory` (separate storage) |
 
 **Testing Pattern:**
 ```javascript

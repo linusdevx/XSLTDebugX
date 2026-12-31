@@ -1,7 +1,7 @@
 {
   "name": "xsltdebugx",
   "version": "1.0.0",
-  "description": "Browser-based XSLT/XPath IDE with CPI simulation",
+  "description": "SAP CPI / Integration Suite XSLT debugger with CPI Helper integration, Standard XSLT runtime, and XPath 3.1 mode",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",

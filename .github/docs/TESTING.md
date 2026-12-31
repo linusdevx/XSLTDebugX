@@ -2,7 +2,7 @@
 
 ## Overview
 
-XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the complete user workflows without mocking any backend systems.
+XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests cover browser-local workflows: SAP CPI mapping simulation, Standard XSLT runtime, XPath 3.1 evaluation, share imports, Explorer cases, and ZIP backups. There is no transformation backend. Keep SEO/FAQ/LLM text consistent with these behaviors and the [client-data privacy model](../../README.md#privacy-and-client-data).
 
 Current validation results and scope are recorded in [FEATURE_VERIFICATION.md](../../docs/FEATURE_VERIFICATION.md). Use `npx playwright test --list` for the current test inventory; the suite includes the original workflows and focused layout, runtime, data-preservation, workspace, console and SEO regressions.
 

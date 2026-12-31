@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('production app uses accurate metadata, one visible heading and ordered deferred scripts', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page).toHaveTitle('XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester');
+  await expect(page).toHaveTitle('XSLTDebugX — SAP CPI / Integration Suite XSLT Debugger');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('XSLTDebugX');
   await expect(page.locator('h1')).toBeVisible();

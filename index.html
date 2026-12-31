@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester</title>
-  <meta name="description" content="Test XSLT 3.0 mappings and XPath 3.1 expressions in your browser. Simulate SAP CPI headers and properties, save local workspaces, and debug XML output.">
+  <title>XSLTDebugX — SAP CPI / Integration Suite XSLT Debugger</title>
+  <meta name="description" content="Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.">
   <meta name="author" content="XSLTDebugX">
   <meta name="google-site-verification" content="2FIJQa0iXMS64h8tWPm5lUdskRuBHUzKXt8RxuyUlis">
   <meta name="robots" content="index, follow">
@@ -18,8 +18,8 @@
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester">
-  <meta property="og:description" content="Run XSLT 3.0 and XPath 3.1 locally in your browser, with SAP CPI simulation, saved workspaces, and an XML debugging console.">
+  <meta property="og:title" content="XSLTDebugX — SAP CPI / Integration Suite XSLT Debugger">
+  <meta property="og:description" content="Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.">
   <meta property="og:url" content="https://xsltdebugx.pages.dev/">
   <meta property="og:site_name" content="XSLTDebugX">
   <meta property="og:locale" content="en_US">
@@ -27,15 +27,15 @@
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, XPath tester, and console output">
+  <meta property="og:image:alt" content="XSLTDebugX — SAP CPI mapping debugger with XML, XSLT, headers, properties, output, and XPath mode">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester">
-  <meta name="twitter:description" content="Run XSLT 3.0 and XPath 3.1 locally in your browser, with SAP CPI simulation, saved workspaces, and an XML debugging console.">
+  <meta name="twitter:title" content="XSLTDebugX — SAP CPI / Integration Suite XSLT Debugger">
+  <meta name="twitter:description" content="Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.">
   <meta name="twitter:domain" content="xsltdebugx.pages.dev">
   <meta name="twitter:image" content="https://xsltdebugx.pages.dev/og-image.png">
-  <meta name="twitter:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, XPath tester, and console output">
+  <meta name="twitter:image:alt" content="XSLTDebugX — SAP CPI mapping debugger with XML, XSLT, headers, properties, output, and XPath mode">
 
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -67,16 +67,20 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "@id": "https://xsltdebugx.pages.dev/#app",
   "name": "XSLTDebugX",
+  "alternateName": [
+    "XSLT Debug X",
+    "XSLTDebugX"
+  ],
   "url": "https://xsltdebugx.pages.dev/",
-  "description": "Browser-based XSLT 3.0 and XPath 3.1 testing with local workspaces and SAP Cloud Integration simulation.",
+  "description": "Debug SAP CPI / Integration Suite XSLT mappings with CPI Helper trace integration. Run general XSLT in Standard runtime and evaluate XPath 3.1 locally.",
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "IDE",
-  "operatingSystem": "Any",
-  "browserRequirements": "Requires JavaScript, Web Workers, IndexedDB, and a modern browser.",
-  "softwareRequirements": "Saxon-JS 2 is included. Monaco Editor and page assets load from CDNs.",
+  "operatingSystem": "Any (modern browser)",
+  "browserRequirements": "Requires a modern browser with JavaScript, Web Workers, and IndexedDB.",
+  "softwareRequirements": "Saxon-JS 2, fflate, and xmldom execution worker bundled locally. Monaco Editor and UI assets load from pinned CDNs.",
   "softwareVersion": "1.0.0",
+  "datePublished": "2026-03-04",
   "dateModified": "2026-12-31",
   "offers": {
     "@type": "Offer",
@@ -89,16 +93,27 @@
     "url": "https://www.linkedin.com/in/sunilph/"
   },
   "featureList": [
-    "XSLT 3.0 transformations in a cancellable browser worker",
-    "XPath 3.1 evaluation with namespace bindings and source highlighting",
-    "XML and XSLT editors with format, copy, wrap and download controls",
-    "Browser-local named workspaces, folders, favorites and Trash",
-    "SAP Cloud Integration header, property and extension-function simulation",
-    "Built-in XSLT, XPath and CPI examples",
-    "Shareable XSLT cases and local ZIP backups",
-    "Light and dark themes"
+    "SAP CPI / SAP Integration Suite XSLT mapping debugging with simulated headers and properties",
+    "CPI Helper XSLTDebugX IDE plugin integration for selected Trace Mode context",
+    "Standard XSLT runtime for general-purpose XSLT 3.0 development and xsl:message debugging",
+    "Independent XPath 3.1 mode with namespace bindings, expression history, and XML match highlighting",
+    "Monaco XML/XSLT editing and inline validation",
+    "Browser-local Explorer with named XSLT and XPath cases, folders, favorites, Trash, and restore",
+    "Local IndexedDB drafts and saved sessions without service-side editor-content storage",
+    "XSLT share URLs with temporary preview or explicit local copy",
+    "Workspace ZIP backup export and import as new copies",
+    "Searchable XSLT, XPath, and SAP CPI examples; light and dark themes",
+    "Cancellable browser-worker execution with configurable time limit and result freshness status",
+    "Editable XPath namespace bindings and single-case JSON import/export"
   ],
-  "screenshot": "https://xsltdebugx.pages.dev/screenshot.png",
+  "screenshot": {
+    "@type": "ImageObject",
+    "url": "https://xsltdebugx.pages.dev/screenshot.png",
+    "width": 1280,
+    "height": 800,
+    "caption": "SAP CPI mapping debugger — XML, XSLT, output, headers, properties, and console"
+  },
+  "keywords": "SAP CPI XSLT debugger, SAP Integration Suite XSLT debugger, SAP Cloud Integration, CPI Helper, Standard XSLT runtime, XPath 3.1 evaluator, browser-local XML transformation",
   "inLanguage": "en",
   "isAccessibleForFree": true,
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -780,9 +795,11 @@
           </a>
         </div>
       </div>
-      <p>A local-first XSLT 3.0 and XPath 3.1 workspace with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
+      <p>An XSLT debugger for SAP Cloud Integration (CPI) in SAP Integration Suite, with CPI Helper trace integration, Standard XSLT runtime, and independent XPath 3.1 mode. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
       <section class="about-section"><h3 class="about-section-title">Runtime and workspace</h3><p><strong>Engine:</strong> Saxon-JS 2. XSLT runs in a cancellable browser worker; XPath supports editable namespace bindings. Your named mappings and queries are saved in this browser profile. Use a workspace backup or case file to transfer them.</p></section>
       <section class="about-section"><h3 class="about-section-title">Privacy and network</h3><p>XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p></section>
+      <section class="about-section"><h3 class="about-section-title">Client data and local storage</h3><p>XSLTDebugX does not upload or store your client XML, XSLT, headers, properties, queries, or sessions on its servers. Drafts and saved cases use IndexedDB in this browser profile; theme and small UI preferences use localStorage. There is no app-managed cloud synchronization. Export a ZIP backup before clearing site storage.</p></section>
+      <section class="about-section"><h3 class="about-section-title">CPI Helper integration</h3><p>The <a href="https://github.com/dbeck121/CPI-Helper-Chrome-Extension/blob/dev/plugins/xsltDebugX.js" target="_blank" rel="noopener">XSLTDebugX IDE plugin</a> opens selected trace context through a share URL. Anyone with the complete link can decode the included data. Downloads and backups are generated locally; their destination may be cloud-synced by your device software. Stylesheets that explicitly request external resources may make network requests.</p></section>
       <p class="about-trademark">SAP® is a trademark of SAP SE; this project is not affiliated with or endorsed by SAP SE.</p>
       <div class="about-links">
         <a href="guide.html" target="_blank" rel="noopener">Usage guide</a>
