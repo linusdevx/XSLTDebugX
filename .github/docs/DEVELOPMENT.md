@@ -201,12 +201,12 @@ View persisted workspace data:
 
 **IndexedDB (primary — workspace sessions, folders, settings):**
 1. DevTools → **Application** tab
-2. Left sidebar → **Storage** → **IndexedDB** → **xdebugx-workspace-v1**
+2. Left sidebar → **Storage** → **IndexedDB** → **xsltdebugx-workspace**
 3. Explore object stores: `sessions`, `folders`, `drafts`, `settings`, `trash`
 
-**localStorage (secondary — quick-playground draft + legacy fallback):**
+**localStorage (preferences only — theme):**
 1. DevTools → **Application** tab → **localStorage**
-2. Look for key: `xdebugx-session-v1` (legacy quick-playground draft)
+2. The legacy `xdebugx-session-v1` quick-playground draft key is abandoned — it is not read by the current app (drafts live in IndexedDB)
 
 Inspect via console:
 ```javascript
@@ -218,8 +218,6 @@ await workspaceStore.getDraft('draft-xslt');
 await workspaceStore.getSetting('explorerOpen', true);
 // Storage usage
 await workspaceStore.getStorageStatus();
-// Legacy localStorage session (quick-playground fallback)
-JSON.parse(localStorage.getItem('xdebugx-session-v1'));
 ```
 
 Clear workspace for a fresh start:
@@ -375,7 +373,7 @@ Before committing or submitting a PR, verify:
 
 **Solution**:
 1. Check the Settings modal (Ctrl+,) — the Storage section shows `x.x MB used` or an error message
-2. Open DevTools → **Application** → **IndexedDB** → look for `xdebugx-workspace-v1`
+2. Open DevTools → **Application** → **IndexedDB** → look for `xsltdebugx-workspace`
 3. If blocked: close any other XSLTDebugX tabs, then reload
 4. Private/incognito mode: IndexedDB is in-session only — data is lost on tab close (this is expected)
 5. Check for `workspace-storage-blocked` events in Console
@@ -486,7 +484,7 @@ await workspaceStore.listSessions()         // All sessions
 await workspaceStore.getDraft('draft-xslt') // Quick-playground XSLT draft
 await workspaceStore.getStorageStatus()     // Storage usage
 
-// localStorage (legacy quick-playground draft)
+// localStorage (legacy quick-playground draft — abandoned, not read by the app)
 localStorage.getItem('xdebugx-session-v1')
 localStorage.clear()                        // Wipe localStorage only
 // Full clean start (deletes all IndexedDB data):

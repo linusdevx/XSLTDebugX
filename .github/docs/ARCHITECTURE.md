@@ -42,7 +42,7 @@ XSLTDebugX is a **vanilla JavaScript application** deployed as a static site on 
         └─────────────────────────────────────────────┘
                               ↓
         ┌─────────────────────────────────────────────┐
-        │  IndexedDB (xdebugx-workspace-v1)           │
+        │  IndexedDB (xsltdebugx-workspace)           │
         │  sessions · folders · drafts · settings     │
         │  + localStorage (quick playground draft)    │
         └─────────────────────────────────────────────┘
@@ -272,11 +272,10 @@ Complete
 
 ```
 On startup:
-    workspaceStore.init() [workspace-store.js] → open IndexedDB (xdebugx-workspace-v1)
+    workspaceStore.init() [workspace-store.js] → open IndexedDB (xsltdebugx-workspace)
     ↓
     sessionController.restoreModeDraft('xslt') [session-controller.js]
     → reads draft-xslt from IndexedDB
-    → falls back to localStorage[xdebugx-session-v1] for legacy migration
     ↓
     Restore to all editors and panels:
     - xmlModelXslt.setValue(draft.source.xml)
@@ -302,7 +301,6 @@ On user edit (temporary/draft session):
     (debounced for 800ms)
     ↓
     workspaceStore.putDraft('draft-xslt', ...) or workspaceStore.putDraft('draft-xpath', ...)
-    + localStorage[xdebugx-session-v1] (backwards-compatible quick-playground draft)
     ↓
     Persisted fields: xml, xslt (or expression), headers, properties,
     runtimeProfile, activeMode, savedAt.
@@ -768,7 +766,7 @@ URLs cap at ~2,000 chars. Large XSLT + XML silently fail to encode. No warning i
 
 ### 9. Storage Versioning
 
-Primary persistence is IndexedDB (`xdebugx-workspace-v1` database). `localStorage['xdebugx-session-v1']` is kept as a quick-playground draft fallback only. If you change the IndexedDB schema, bump the `_DB_VERSION` constant in `workspace-store.js` and provide an `onupgradeneeded` migration path. If you change the localStorage schema, bump to `v2` — old data is silently ignored.
+Primary persistence is IndexedDB (`xsltdebugx-workspace` database). Quick-playground drafts are stored in IndexedDB too, via `workspaceStore.putDraft()`. The legacy `localStorage['xdebugx-session-v1']` key is abandoned — it is not read, imported, or deleted by the current app. If you change the IndexedDB schema, bump the `DATABASE_VERSION` constant in `workspace-store.js` and provide an `onupgradeneeded` migration path.
 
 ### 10. Mode Switch Timing
 

@@ -296,8 +296,8 @@ applyTo:
 ## 7. Session Persistence
 
 ### Storage Architecture
-- **Primary**: IndexedDB `xdebugx-workspace-v1` — named sessions, folders, drafts, settings, trash
-- **Fallback**: localStorage `xdebugx-session-v1` — quick-playground draft (legacy key preserved)
+- **Primary**: IndexedDB `xsltdebugx-workspace` — named sessions, folders, drafts, settings, trash
+- **Legacy**: localStorage `xdebugx-session-v1` — former quick-playground draft key, abandoned (not read by the current app; drafts now live in IndexedDB)
 - Named sessions survive browser restarts and private-browsing restrictions better than localStorage
 - See **Section 9** (Workspace & Session Management) for the full API
 
@@ -427,8 +427,8 @@ applyTo:
 - **workspaceStore.getDraft(key)** → get draft-xslt or draft-xpath (`workspace-store.js`)
 - **workspaceStore.putDraft(key, source)** → save draft (`workspace-store.js`)
 - **workspaceStore.getStorageStatus()** → `{ used, quota, persisted }` (`workspace-store.js`)
-- **Primary**: IndexedDB `xdebugx-workspace-v1`
-- **Fallback**: localStorage `xdebugx-session-v1` (quick-playground legacy)
+- **Primary**: IndexedDB `xsltdebugx-workspace`
+- **Legacy**: localStorage `xdebugx-session-v1` (former quick-playground draft key, abandoned)
 
 ### Settings Modal
 - **openWorkspaceSettings()** / **closeWorkspaceSettings()** → open/close (`explorer.js`)
