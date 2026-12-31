@@ -585,16 +585,17 @@
   <div class="share-modal">
     <div class="share-modal-header">
       <i data-lucide="share2" width="16" height="16"></i>
-      <span class="share-modal-title" id="shareModalTitle">Share Session</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="shareModalTitle">Share Session</span><small class="dialog-subtitle">Share this XSLT mapping or export a case file.</small></div>
       <button class="ex-modal-close" onclick="closeShareModal()" aria-label="Close" title="Close"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
 
     <div class="share-modal-body">
+      <label class="dialog-field-label" for="shareUrlInput">Share link</label>
       <div class="share-url-row">
         <input class="share-url-input" id="shareUrlInput" readonly aria-label="Share URL" onclick="this.select()">
         <button class="share-copy-btn" id="shareCopyBtn" onclick="_copyShareUrl(document.getElementById('shareUrlInput').value, false)">Copy URL</button>
       </div>
-      <button type="button" class="settings-action" onclick="exportCurrentCase()">Export this case as a file</button>
+      <button type="button" class="settings-action share-file-action" onclick="exportCurrentCase()">Export this case as a file</button>
 <div class="share-hint">Your XML, XSLT, headers, properties, and runtime profile are embedded directly in this URL. Anyone with the link can read them, and the URL may remain in browser history, chat systems, logs, or screenshots. The recipient chooses whether to open temporarily or save a copy.</div>
       <div class="incoming-share-error" id="shareLengthWarning" role="status" hidden></div>
     </div>
@@ -688,24 +689,32 @@
   <div class="share-modal settings-modal">
     <div class="share-modal-header">
       <i data-lucide="settings" width="16" height="16"></i>
-      <span class="share-modal-title" id="workspaceSettingsTitle">Settings</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="workspaceSettingsTitle">Settings</span><small class="dialog-subtitle">Editor preferences, execution, and your local workspace.</small></div>
       <button class="ex-modal-close" onclick="closeWorkspaceSettings()" aria-label="Close settings"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
     <div class="share-modal-body settings-body">
+      <section class="settings-section" aria-labelledby="settingsAppearanceTitle">
+      <h3 class="settings-section-title" id="settingsAppearanceTitle">Appearance and layout</h3>
       <label class="settings-row"><span><strong>Theme</strong><small>Applied immediately and remembered locally.</small></span>
         <select id="settingsTheme" onchange="setWorkspaceTheme(this.value)"><option value="dark">Dark</option><option value="light">Light</option></select>
       </label>
       <label class="settings-row"><span><strong>Editor text size</strong><small>Applies to Input, Transform, and Output.</small></span><select id="settingsEditorFontSize" onchange="setEditorFontSize(this.value)"><option value="12">12 px</option><option value="13" selected>13 px</option><option value="14">14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
-      <label class="settings-row"><span><strong>Execution time limit</strong><small>Stops long XSLT runs. Cancel is always available.</small></span><select id="settingsExecutionLimit" onchange="setExecutionTimeLimit(this.value)"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></label>
-      <label class="settings-row"><span><strong>XSLT runtime</strong><small>Cloud Integration enables headers/properties; Standard keeps a plain XSLT workflow.</small></span>
-        <select id="settingsRuntimeProfile" onchange="setRuntimeProfile(this.value)"><option value="cpi">Cloud Integration</option><option value="standard">Standard XSLT</option></select>
-      </label>
       <label class="settings-row"><span><strong>Open Explorer on startup</strong><small>Keep saved sessions visible on wider screens.</small></span>
         <input id="settingsExplorerOpen" type="checkbox" onchange="setExplorerStartupPreference(this.checked)">
       </label>
       <div class="settings-row"><span><strong>Pane layout</strong><small>Restore the default Input, Transform, and Output widths.</small></span>
         <button type="button" class="settings-action" onclick="resetAllPaneLayouts()">Reset layout</button>
       </div>
+      </section>
+      <section class="settings-section" aria-labelledby="settingsExecutionTitle">
+      <h3 class="settings-section-title" id="settingsExecutionTitle">XSLT execution</h3>
+      <label class="settings-row"><span><strong>Execution time limit</strong><small>Stops long XSLT runs. Cancel is always available.</small></span><select id="settingsExecutionLimit" onchange="setExecutionTimeLimit(this.value)"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></label>
+      <label class="settings-row"><span><strong>XSLT runtime</strong><small>SAP IS enables Cloud Integration headers/properties; Standard uses plain XSLT.</small></span>
+        <select id="settingsRuntimeProfile" onchange="setRuntimeProfile(this.value)"><option value="cpi">SAP IS · Cloud Integration</option><option value="standard">Standard XSLT</option></select>
+      </label>
+      </section>
+      <section class="settings-section" aria-labelledby="settingsStorageTitle">
+      <h3 class="settings-section-title" id="settingsStorageTitle">Workspace and transfers</h3>
       <div class="settings-row"><span><strong>Local workspace storage</strong><small id="settingsStorageStatus">Checking…</small></span>
         <small>Saved automatically on this device</small>
       </div>
@@ -714,12 +723,16 @@
         <input type="file" class="file-input-hidden" id="backupImportInput" accept=".zip,application/zip" aria-label="Import workspace backup" onchange="prepareWorkspaceBackupImport(this.files[0])">
       </div>
       <div class="settings-row"><span><strong>Single case file</strong><small>Export the current mapping or query. Import creates a new saved session.</small></span><span class="settings-inline-actions"><button type="button" class="settings-action" onclick="exportCurrentCase()">Export case</button><button type="button" class="settings-action" onclick="document.getElementById('caseImportInput').click()">Import case</button></span><input type="file" id="caseImportInput" class="file-input-hidden" accept=".json,application/json" onchange="importCurrentCase(this.files[0])"></div>
+      </section>
+      <section class="settings-section settings-section-danger" aria-labelledby="settingsDataTitle">
+      <h3 class="settings-section-title" id="settingsDataTitle">Data management</h3>
 <div class="settings-row"><span><strong>Trash</strong><small id="settingsTrashStatus">Checking…</small></span>
         <button type="button" class="settings-action danger" onclick="emptyWorkspaceTrash()">Empty Trash</button>
       </div>
       <div class="settings-row settings-danger-row"><span><strong>Delete local workspace data</strong><small>Removes sessions, drafts, folders, Trash, and workspace settings from this browser.</small></span>
         <button type="button" class="settings-action danger" onclick="deleteAllWorkspaceData()">Delete data</button>
       </div>
+      </section>
       <div class="incoming-share-error" id="workspaceSettingsError" role="alert" hidden></div>
     </div>
   </div>
@@ -753,7 +766,7 @@
   <div class="share-modal settings-modal">
     <div class="share-modal-header">
       <i data-lucide="info" width="16" height="16"></i>
-      <span class="share-modal-title" id="aboutTitle">About XSLTDebugX</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="aboutTitle">About XSLTDebugX</span><small class="dialog-subtitle">A local XSLT and XPath workspace.</small></div>
       <button class="ex-modal-close" onclick="closeAboutDialog()" aria-label="Close About"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
     <div class="share-modal-body about-body">
@@ -768,8 +781,8 @@
         </div>
       </div>
       <p>A local-first XSLT 3.0 and XPath 3.1 workspace with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
-      <p><strong>Engine:</strong> Saxon-JS 2. XSLT runs in a cancellable browser worker; XPath supports editable namespace bindings. Your named mappings and queries are saved in this browser profile. Use a workspace backup or case file to transfer them.</p>
-      <p><strong>Privacy and network:</strong> XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p>
+      <section class="about-section"><h3 class="about-section-title">Runtime and workspace</h3><p><strong>Engine:</strong> Saxon-JS 2. XSLT runs in a cancellable browser worker; XPath supports editable namespace bindings. Your named mappings and queries are saved in this browser profile. Use a workspace backup or case file to transfer them.</p></section>
+      <section class="about-section"><h3 class="about-section-title">Privacy and network</h3><p>XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p></section>
       <p class="about-trademark">SAP® is a trademark of SAP SE; this project is not affiliated with or endorsed by SAP SE.</p>
       <div class="about-links">
         <a href="guide.html" target="_blank" rel="noopener">Usage guide</a>
@@ -840,15 +853,15 @@
   <div class="help-modal">
     <div class="help-modal-header">
       <i data-lucide="circle-help" width="16" height="16"></i>
-      <span class="help-modal-title" id="helpModalTitle">Help</span>
-      <div class="help-tabs">
-        <button class="help-tab active" data-tab="features" onclick="switchHelpTab('features')">Features</button>
-        <button class="help-tab" data-tab="shortcuts" onclick="switchHelpTab('shortcuts')">Shortcuts</button>
-      </div>
+      <div class="dialog-heading"><span class="help-modal-title" id="helpModalTitle">Help</span><small class="dialog-subtitle">Workflows and keyboard shortcuts.</small></div>
       <button class="ex-modal-close" onclick="closeHelpModal()" aria-label="Close" title="Close"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
 
     <!-- Features Tab -->
+    <nav class="help-tabs" aria-label="Help sections">
+      <button class="help-tab active" data-tab="features" aria-pressed="true" onclick="switchHelpTab('features')">Features</button>
+      <button class="help-tab" data-tab="shortcuts" aria-pressed="false" onclick="switchHelpTab('shortcuts')">Shortcuts</button>
+    </nav>
     <div class="help-tab-content active" id="helpTabFeatures">
       <div class="help-section"><a href="guide.html" target="_blank" rel="noopener" class="help-guide-link">Open the usage guide</a> for workflows, examples and Cloud Integration simulation limits.</div>
       <div class="help-section">
@@ -863,7 +876,7 @@
         <div class="help-row"><span class="help-key">Theme Toggle</span><span>Switch between light and dark themes — toggles colors for better visibility in different lighting conditions</span></div>
         <div class="help-row"><span class="help-key">Upload Files</span><span>Load XML or XSLT from your computer — click the upload icon in the pane toolbar or drag & drop directly onto a pane</span></div>
         <div class="help-row"><span class="help-key">Download Panes</span><span>Export XML, XSLT, or Output to a file — click the download icon in each pane toolbar (auto-detects output type: XML/JSON/TXT)</span></div>
-        <div class="help-row"><span class="help-key">Collapse Panels</span><span>Hide side panels to focus on one editor — click the collapse icon (◀/▶) in any pane bar, or use the view switcher in the top toolbar to jump to Editors, All panes, or Output</span></div>
+        <div class="help-row"><span class="help-key">Pane layouts</span><span>Use Editors, All, or Output in the top toolbar. Manual dragging or collapsing creates a custom layout; selecting a preset restores its default sizes and panes.</span></div>
       </div>
 
       <div class="help-section">
@@ -922,7 +935,7 @@
       <div class="help-section">
         <div class="help-section-title">Session & Share</div>
         <div class="help-row"><span class="help-key">Run and Cancel</span><span>XSLT runs in a local browser worker. Cancel stops execution; a configurable time limit stops runaway transformations.</span></div>
-        <div class="help-row"><span class="help-key">Result freshness</span><span>Output shows its last-run time and warns when inputs change or a later run fails.</span></div>
+        <div class="help-row"><span class="help-key">Result freshness</span><span>Output shows completion and elapsed time, and warns when inputs change or a later run fails.</span></div>
         <div class="help-row"><span class="help-key">XPath namespaces</span><span>Expand Namespaces in XPath mode to detect or edit prefix/URI bindings; named queries remember them.</span></div>
         <div class="help-row"><span class="help-key">Case files</span><span>Settings exports the current mapping or query as JSON. Import creates a new saved session.</span></div>
         <div class="help-row"><span class="help-key">Auto-save</span><span>Quick Playground and named sessions save locally 800ms after you stop typing</span></div>

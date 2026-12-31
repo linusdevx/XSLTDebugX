@@ -1,26 +1,30 @@
 # XSLTDebugX — General-Purpose XSLT 3.0 IDE and Debugger
 
-![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white) [![No Telemetry](https://img.shields.io/badge/telemetry-none-brightgreen)](SECURITY.md)
+![XSLT 3.0](https://img.shields.io/badge/XSLT-3.0-blue?logo=w3c) ![XPath 3.1](https://img.shields.io/badge/XPath-3.1-blue) ![Saxon-JS](https://img.shields.io/badge/Saxon--JS-2.x-green) [![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE) [![CI](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/e2e-tests.yml) [![CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml/badge.svg)](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/linusdevx/XSLTDebugX/badge)](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot&logoColor=white)](.github/dependabot.yml) ![Built with Vite](https://img.shields.io/badge/built%20with-vite-646cff?logo=vite&logoColor=white) ![Deployed on Cloudflare Pages](https://img.shields.io/badge/deployed%20on-Cloudflare%20Pages-f38020?logo=cloudflare&logoColor=white)
 
 > A local-first XSLT 3.0 IDE and XPath 3.1 evaluator for XSLT developers. Write, run, and iterate on stylesheets entirely in the browser — with built-in SAP Cloud Integration (CPI) runtime simulation as a specialist capability.
 
 **[🚀 Try it now: xsltdebugx.pages.dev](https://xsltdebugx.pages.dev)**
 
+[Development preview](https://dev.xsltdebugx.pages.dev/) · [Usage guide](guide.html)
+
 ---
 
-**XSLT mode** — XML input, XSLT stylesheet, and rendered output side-by-side, with CPI Headers / Properties panels and a console capturing `xsl:message` output:
+**XSLT workspace** — a single grouped toolbar, white editor canvases, SAP-blue gradients, and Input → Transform → Output panes. This screenshot runs the SAP purchase-order example with input headers/properties, transformed XML, captured values, and the console:
 
-![XSLT mode — three-pane editor with CPI headers, properties, output, and console](docs/screenshots/hero-xslt-mode.png)
+![Current XSLTDebugX workspace — grouped toolbar with SAP IS runtime, three editors, CPI input/output values, and console](docs/screenshots/hero-xslt-mode.png)
 
-**XPath mode** — query bar at the top, matched nodes highlighted in amber inside the XML, and a results panel showing each match:
+**XPath workspace** — a separate XML source and query, editable namespace bindings, expression history, highlighted matching nodes, and a results panel:
 
-![XPath mode — matched nodes highlighted in amber with results panel](docs/screenshots/xpath-mode.png)
+![Current XPath workspace — XML matches highlighted beside the query results](docs/screenshots/xpath-mode.png)
+
+Choose **XSLT** or **XPath** from the matching mode switcher. The **SAP IS / Standard** switcher controls the XSLT runtime; its SAP IS tooltip expands the name to SAP Integration Suite · Cloud Integration simulation.
 
 ---
 
 ## Why This Exists
 
-Working with XSLT transformations — whether for general XML processing or inside SAP CPI iFlows — typically means slow feedback loops: edit, deploy, check output, repeat. There is no browser-based environment where you can open an XSLT stylesheet, supply XML input, and see the result immediately with XPath 3.1, `xsl:message` tracing, and a live console.
+Working with XSLT transformations — whether for general XML processing or inside SAP CPI iFlows — can involve slow feedback loops: edit, deploy, inspect output, repeat. XSLTDebugX brings XML input, stylesheet execution, XPath queries, and `xsl:message` tracing into one browser workspace.
 
 XSLTDebugX fills that gap. It runs entirely in the browser with no server, no install, and no account. Open the page, paste your XML and XSLT, press **Ctrl+Enter**, and see the output instantly — with a live console capturing `xsl:message` output with timestamps.
 
@@ -54,8 +58,8 @@ For the full local dev / debugging guide, see **[.github/docs/DEVELOPMENT.md](.g
 | Shortcut | XSLT Mode | XPath Mode |
 |---|---|---|
 | `Ctrl+Enter` / `Cmd+Enter` | Run XSLT | Run XPath |
-| `Enter` (in XQuery bar) | — | Run XPath |
-| `↑` / `↓` (in XQuery bar) | — | Browse expression history |
+| `Enter` (in XPath query bar) | — | Run XPath |
+| `↑` / `↓` (in XPath query bar) | — | Browse expression history |
 | `Escape` | Close any open modal | Close any open modal |
 
 ---
@@ -73,7 +77,7 @@ For the full local dev / debugging guide, see **[.github/docs/DEVELOPMENT.md](.g
 
 ### Evaluating XPath expressions
 
-1. **Switch to XPath mode** — Click **ƒx XPath** in the header
+1. **Switch to XPath mode** — Click **XPath** in the header
 2. **Load an XPath example** — Click **Examples** → **XPath Explorer** → **"Navigation & Predicates"**
 3. **Click a hint chip** below the XPath input bar — runs the expression; matched nodes highlighted in amber
 4. **Try your own** — Type `//Order[Total > 1000]` and press `Enter`
@@ -86,30 +90,31 @@ For the full local dev / debugging guide, see **[.github/docs/DEVELOPMENT.md](.g
 A condensed highlight reel — the full catalog (200+ features with file/function pointers) lives in **[.github/docs/reference/features.md](.github/docs/reference/features.md)**.
 
 - **Two modes, one app** — XSLT transform mode and XPath evaluator mode share the XML editor; loading an example switches automatically.
-- **Local workspace Explorer** — save named XSLT and XPath cases, organize them in folders, search, favorite, duplicate, move, trash, and restore without an account.
+- **Local workspace Explorer** — save named XSLT and XPath cases, organize them in folders, search, favorite, duplicate, move, trash, and restore without an account. Its toggle turns blue when open, and the current saved session stays highlighted.
 - **Monaco Editor** — XML/XSLT syntax highlighting, bracket-pair colorisation, live validation with inline squiggles, format/minify, word-wrap toggle, drag-drop file load.
-- **CPI runtime simulation** — Headers and Properties injected as `xsl:param` (read via `$name`, exactly like real CPI), `cpi:setHeader`/`cpi:setProperty` fully evaluated, `$exchange` auto-injected, `xsl:message` streamed to console with `terminate="yes"` shown as warning. Deep dive: **[.github/docs/TRANSFORM.md](.github/docs/TRANSFORM.md)**.
-- **Runtime profiles** — SAP CPI mode includes Headers and Properties; Standard XSLT mode provides a simpler XML, XSLT, and Output workflow.
+- **CPI runtime simulation** — Headers and Properties injected as `xsl:param` (read via `$name`), supported `cpi:setHeader`/`cpi:setProperty` calls receive evaluated arguments, `$exchange` auto-injected, `xsl:message` streamed to console with `terminate="yes"` shown as warning. Deep dive: **[.github/docs/TRANSFORM.md](.github/docs/TRANSFORM.md)**.
+- **Runtime profiles** — the matching **SAP IS / Standard** buttons select Cloud Integration simulation or Standard XSLT. SAP IS includes Headers and Properties; switching profiles preserves your source and CPI inputs.
 - **XPath 3.1 evaluator** — namespace bindings (`xs`, `fn`, `math`, `map`, `array`) auto-provided; live syntax colorisation as you type; expression history (last 20); amber highlighting on matched nodes; right-click "Copy XPath — Exact / General".
 - **Console** — colour-coded info/success/warn/error with timestamps, search, type filter, minimize/restore with error-count badge, auto-expand on errors.
-- **Examples library** — built-in examples across 6 categories (Data Transformation, Aggregation, Format Conversion, XSLT 3.0 Advanced, SAP CPI Patterns, XPath Explorer); searchable; one-click load.
+- **Examples library** — 66 searchable examples across 6 categories (Data Transformation, Aggregation, Format Conversion, XSLT 3.0 Advanced, SAP CPI Patterns, XPath Explorer), including the adapted SAP purchase-order example shown above; one-click load.
 - **Safe sharing** — XML, XSLT, headers, properties, and runtime profile are encoded in the URL and never uploaded by XSLTDebugX. Recipients can preview temporarily or save an explicit copy; XPath mode is not shareable.
 - **Local persistence** — quick-playground drafts and named sessions auto-save locally. Workspace data uses IndexedDB and stays in the current browser profile.
 - **Backup and restore** — export a validated ZIP of saved work and import it as new copies without overwriting existing sessions.
 - **Output detection** — auto-detects XML / JSON / plain text from the actual output, switches Monaco language, updates download filename.
-- **Redesigned workspace** — readable interface typography, a session header above the command toolbar, flat panels, and larger phone controls.
+- **Grouped command row** — logo and session controls, layout presets, Share/Examples, language/runtime choices, utilities, and Run use consistent spacing and button styles. Compact monospace labels and SAP-blue shell gradients keep the white code canvases distinct.
+- **Custom and preset layouts** — drag dividers or collapse panes without changing source data. Manual changes leave presets unselected; selecting **Editors**, **All**, or **Output** restores that preset's pane visibility and default sizing.
 - **Cancellable XSLT** — execution runs in a local browser worker, streams xsl:message, and can be cancelled; a configurable time limit stops runaway transforms.
-- **Result freshness** — last-run time and an explicit stale-result warning after input, stylesheet, or runtime changes.
+- **Result freshness** — a compact completion state and rounded duration, with stale-result warnings after input, stylesheet, or runtime changes. Failures and cancellation retain the previous successful result with an explicit label.
 - **XPath namespaces** — detect XML namespaces, edit prefix/URI bindings, and save them with named queries and backups.
 - **Clear with Undo** — clears only the current mode’s XML; the editor undo stack and an Undo toast preserve recovery.
 - **Single-case files** — export/import a mapping or query as JSON; import creates a new saved session.
-- **Theme toggle, column collapse, status bar with cursor position, help modal, responsive layout.**
+- **Help, Settings, and About** — usage guidance, shortcuts, saved editor preferences, execution limits, backup/case tools, and product/network details. The blue status bar keeps local save feedback, cursor position, runtime, and build date/revision visible without a product-version badge.
 
 ---
 
 ## CPI Cheat Sheet
 
-XSLTDebugX rewrites `cpi:setHeader` / `cpi:setProperty` to Saxon-JS's `js:` namespace before running the transform, so the setters work just like in CPI. Reads use `<xsl:param name="X"/>`, populated automatically from the Headers/Properties panels — the same pattern CPI uses at runtime. For namespace rewriting, error line mapping, and interceptor patterns, see **[.github/docs/TRANSFORM.md](.github/docs/TRANSFORM.md)**.
+The **SAP IS** runtime simulates `cpi:setHeader` and `cpi:setProperty` using Saxon-JS extension calls in the execution worker. Input names bind to `<xsl:param name="X"/>` declarations from the Headers/Properties panels. Values are strings; cast numeric parameters explicitly before arithmetic. This models a mapping step, not an entire SAP tenant. See the [usage guide](guide.html) and [CPI example review](docs/CPI_EXAMPLES_REVIEW.md) for supported behavior.
 
 ```xslt
 <xsl:stylesheet version="3.0"
@@ -130,7 +135,7 @@ XSLTDebugX rewrites `cpi:setHeader` / `cpi:setProperty` to Saxon-JS's `js:` name
 
 **Right-click any element in XPath mode** for **Copy XPath — Exact** (positional) or **Copy XPath — General** (pattern) to drop into stylesheets.
 
-The "CPI Headers & Properties (Complete)" example exercises all four extension functions with annotated `xsl:message` traces — load it from the Examples library as a working reference.
+The "CPI Headers & Properties (Complete)" example exercises the supported setters and parameter bindings with annotated `xsl:message` traces — load it from the Examples library as a working reference.
 
 ---
 
@@ -197,9 +202,9 @@ For more recipes (XPath empty results, lost session, console filtering), see **[
 | Limitation | Detail | Workaround |
 |---|---|---|
 | `$exchange` not a real object | Injected as a dummy string — only works as the first argument to `cpi:setHeader`/`cpi:setProperty` | Always pass `$exchange` as first param |
-| Share URL length | Browser URL limit ~2,000 chars; large XSLT + XML may exceed this | Use **Download** for large payloads |
-| Share is XSLT only | XPath expressions and XPath mode aren't included in share URLs | Screenshot results or copy the expression manually |
-| Large file performance | Files >500 KB may slow Monaco | Split large IDocs or pre-clean in an external editor |
+| Share URL length | Encoded URLs grow with XML and stylesheet content; very large URLs can be impractical | Transfer a case file or workspace ZIP backup |
+| Share is XSLT only | XPath expressions and XPath mode aren't included in share URLs | Export an XPath case file or workspace backup |
+| Large file performance | Editing and execution time depend on payload size, browser resources, and stylesheet complexity | Use the execution limit and Cancel; reduce a case to the data needed for debugging |
 | No XSLT debugger | Cannot step through templates or inspect variables mid-execution | Use `xsl:message` extensively to trace flow |
 
 ---
@@ -242,7 +247,7 @@ Hosted on **Cloudflare Pages**, auto-deploys from `main`. CI (GitHub Actions) ru
 
 ## Contributing
 
-PRs welcome — actively maintained, issues and example submissions appreciated. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the code-style guide, commit format, testing checklist, and PR process. Example schemas (XSLT examples, XPath examples, new categories) are documented in **[.github/docs/reference/examples-data.md](.github/docs/reference/examples-data.md)**.
+PRs welcome — actively maintained, issues and example submissions appreciated. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the code-style guide, commit format, testing checklist, and PR process. Its [UI review tools](CONTRIBUTING.md#ui-review-tools) document the reusable preview-capture and 76-scenario style-comparison scripts. Example schemas (XSLT examples, XPath examples, new categories) are documented in **[.github/docs/reference/examples-data.md](.github/docs/reference/examples-data.md)**.
 
 ---
 

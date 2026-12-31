@@ -326,6 +326,7 @@ var handleHelpBackdropClick = _makeBackdropClose('helpModalBackdrop', closeHelpM
 function switchHelpTab(tab) {
   document.querySelectorAll('.help-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
+    btn.setAttribute('aria-pressed', String(btn.dataset.tab === tab));
   });
   document.getElementById('helpTabFeatures')?.classList.toggle('active', tab === 'features');
   document.getElementById('helpTabShortcuts')?.classList.toggle('active', tab === 'shortcuts');

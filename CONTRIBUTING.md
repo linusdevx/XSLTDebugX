@@ -53,6 +53,7 @@ npm run test:e2e:debug   # Debugger mode
 Start the app from the repository root with `npm run serve`, or use `npm run build` and `npm run preview` to review the production bundle. Install the Playwright Chromium browser once with `npx playwright install chromium`. These tools use isolated browser profiles.
 
 - `node scripts/capture-preview.mjs` captures the synthetic SAP purchase-order example to `.test-cache/preview.png`. Pass `screenshot.png` as an argument when intentionally updating the published screenshot.
+- Add `--cpi` for the complete CPI headers/properties example, `--xpath` for highlighted XPath matches, or `--examples` for the Examples library. For README images, use `node scripts/capture-preview.mjs docs/screenshots/hero-xslt-mode.png --cpi` and `node scripts/capture-preview.mjs docs/screenshots/xpath-mode.png --xpath`.
 - `node scripts/review-ui-styles.mjs baseline` records 56 editor and 20 dialog scenarios before a UI change.
 - After changing and rebuilding the app, run `node scripts/review-ui-styles.mjs compare`. It reports style/geometry differences and exits with a nonzero status when differences are found. Review `.test-cache/ui-review/differences.json`; intentional design changes require a new reviewed baseline.
 

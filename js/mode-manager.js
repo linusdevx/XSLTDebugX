@@ -184,7 +184,16 @@ class ModeManager {
     }
     if (runtimeStatus) runtimeStatus.hidden = this.isXpath;
     const toolbarRuntime = document.getElementById('runtimeProfileSwitcher');
-    if (toolbarRuntime) toolbarRuntime.hidden = this.isXpath;
+    if (toolbarRuntime) {
+      toolbarRuntime.hidden = false;
+      toolbarRuntime.setAttribute('aria-disabled', String(this.isXpath));
+      toolbarRuntime.title = this.isXpath ? 'Runtime profiles apply to XSLT; XPath uses Saxon-JS directly.' : 'Choose the XSLT runtime profile';
+      toolbarRuntime.querySelectorAll('button').forEach(button => {
+        button.disabled = this.isXpath;
+        button.title = this.isXpath ? toolbarRuntime.title
+          : button.dataset.runtimeProfile === 'cpi' ? 'SAP Integration Suite · Cloud Integration simulation' : 'Standard XSLT runtime';
+      });
+    }
 
     const bar = document.getElementById('xpathBar');
     if (bar) bar.style.display = this.isXpath ? '' : 'none';
