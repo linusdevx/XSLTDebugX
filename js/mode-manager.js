@@ -36,7 +36,7 @@ class ModeManager {
       window.sessionController?._updateCurrentItemLabel();
       void window.sessionController?.syncCurrentPersistenceIndicator?.();
       if (typeof syncExplorerPaneLayout === 'function') {
-        syncExplorerPaneLayout(document.getElementById('workspaceExplorer')?.classList.contains('open'));
+        syncExplorerPaneLayout();
       }
       if (typeof restorePaneLayout === 'function') void restorePaneLayout();
       this.layout();

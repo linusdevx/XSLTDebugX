@@ -1661,6 +1661,7 @@ body:not(.light) .header {
 }
 
 .header .mode-btn {
+  min-width: 0;
   font-size: 11px;
   padding: 5px 6px;
 }
@@ -1832,7 +1833,13 @@ body.light .header .control-group {
 }
 
 .header .runtime-switcher {
-  width: auto;
+  flex: 0 0 144px;
+  width: 144px;
+}
+
+.header .runtime-switcher button {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .header .runtime-switcher button:disabled, .header .runtime-switcher button:disabled:hover {

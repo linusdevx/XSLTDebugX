@@ -106,7 +106,7 @@ function toggleExplorer(force, { persist = true } = {}) {
   document.getElementById('explorerBackdrop')?.classList.toggle('open', open);
   document.getElementById('explorerToggle')?.setAttribute('aria-expanded', String(open));
   document.body.classList.toggle('explorer-open', open);
-  syncExplorerPaneLayout(open);
+  syncExplorerPaneLayout();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
   if (typeof restorePaneLayout === 'function') void restorePaneLayout();
   if (persist) void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
@@ -894,7 +894,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (explorer && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(entries => {
       if (window.innerWidth < 900 || !explorer.classList.contains('open')) return;
-      syncExplorerPaneLayout(true);
+      syncExplorerPaneLayout();
       void restorePaneLayout();
       const width = Math.round(entries[0].target.getBoundingClientRect().width);
       if (width < 220 || width > 360) return;
@@ -970,7 +970,7 @@ document.addEventListener('click', event => {
   if (!event.target.closest('.explorer-row-menu-wrap')) _closeExplorerMenus();
 });
 
-window.addEventListener('resize', () => syncExplorerPaneLayout(document.getElementById('workspaceExplorer')?.classList.contains('open')));
+window.addEventListener('resize', () => syncExplorerPaneLayout());
 
 // Layout presets in ui.js reset the persisted Explorer width.
 Object.assign(window, { resetExplorerWidth });
