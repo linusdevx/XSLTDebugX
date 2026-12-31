@@ -1,4 +1,10 @@
 let exActiveCat = 'all';
+let exampleLoadGeneration = 0;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const count = document.getElementById('helpExampleCount');
+  if (count) count.textContent = Object.keys(EXAMPLES).length + ' examples';
+});
 
 function renderExSidebar() {
   const sidebar = document.getElementById('exSidebar');
@@ -204,6 +210,7 @@ function renderExGrid() {
 async function loadExample(key) {
   const ex = EXAMPLES[key];
   if (!ex) return;
+  const generation = ++exampleLoadGeneration;
   const targetType = ex.xpathExpr ? 'xpath' : 'xslt';
   const needsCpiProfile = ex.cat === 'cpi' && !isCpiRuntimeProfile();
 
@@ -215,6 +222,8 @@ async function loadExample(key) {
     clog(`Could not save the current item before opening the example: ${error.message}`, 'error');
     return;
   }
+  if (generation !== exampleLoadGeneration) return;
+  cancelTransform(true);
   sessionController.beginTemporary(targetType, ex.label);
   sessionController.resetSourceMetadata(targetType);
   if (needsCpiProfile) setRuntimeProfile('cpi', { save: false, log: false });
@@ -254,6 +263,7 @@ async function loadExample(key) {
   eds.out?.updateOptions({ readOnly: false });
   eds.out?.setValue('');
   eds.out?.updateOptions({ readOnly: true });
+  resetOutputRunState();
   renderOutputKV({}, {});
 
   // KV panels are hidden in XPath mode.
@@ -282,13 +292,25 @@ async function loadExample(key) {
     }
     if (typeof renderXPathHints === 'function') renderXPathHints(ex.xpathHints ?? null);
     clog(`Example loaded: "${ex.label}" — XPath pre-filled, running…`, 'success');
-    setTimeout(() => { if (typeof runXPath === 'function') runXPath(); }, 350);
   } else {
     if (typeof renderXPathHints === 'function') renderXPathHints(null);
     clog(`Example loaded: "${ex.label}" ✓ Running…`, 'success');
-    setTimeout(() => { if (typeof runTransform === 'function') runTransform(); }, 350);
   }
 
   if (typeof updateXMLValidationBadge === 'function') updateXMLValidationBadge();
   setSaveIndicator('temporary');
+  if (generation !== exampleLoadGeneration) return;
+  if (ex.xpathExpr) { if (typeof runXPath === 'function') await runXPath(); }
+  else { if (typeof runTransform === 'function') await runTransform(); }
+}
+
+// Example card metadata.
+function exampleDifficulty(ex) {
+  return ex.difficulty || (ex.cat === 'advanced' || ex.cat === 'cpi' ? 'Advanced' : ex.cat === 'transform' ? 'Beginner' : 'Intermediate');
+}
+function exampleOutputSummary(ex) {
+  if (ex.expectedOutput) return ex.expectedOutput;
+  if (ex.xpathExpr) return 'Matched nodes or values';
+  const method = ex.xslt?.match(/<xsl:output[^>]*method=["']([^"']+)/)?.[1];
+  return method === 'text' ? 'Text output' : method === 'json' ? 'JSON output' : 'XML output';
 }

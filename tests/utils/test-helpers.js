@@ -137,14 +137,12 @@ export class EditorPage {
    * Get console messages
    */
   async getConsoleMessages() {
-    return await this.page.evaluate(() => {
-      if (!window.clog?.getMessages) return [];
-      try {
-        return window.clog.getMessages?.() || [];
-      } catch {
-        return [];
-      }
-    });
+    return await this.page.locator('#consoleBody .log-line').evaluateAll(lines =>
+      lines.map(line => ({
+        type: line.dataset.type || 'info',
+        text: line.querySelector('.msg')?.textContent || '',
+      }))
+    );
   }
 
   /**
@@ -152,7 +150,7 @@ export class EditorPage {
    */
   async clearConsole() {
     return await this.page.evaluate(() => {
-      window.clog?.clear?.();
+      window.clearConsole();
     });
   }
 

@@ -111,12 +111,12 @@ test.describe('UI review improvements', () => {
     await expect(page.locator('#xpathMatchCount')).toHaveText('1 match');
   });
 
-  test('Explorer keeps Output on wide screens and restores it after constrained widths', async ({ page }) => {
+  test('Explorer preserves Output across wide and constrained widths', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.evaluate(() => { setWorkspaceView('all'); toggleExplorer(true); });
     await expect(page.locator('#colRight')).not.toHaveClass(/collapsed/);
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect(page.locator('#colRight')).toHaveClass(/collapsed/);
+    await expect(page.locator('#colRight')).not.toHaveClass(/collapsed/);
     await page.setViewportSize({ width: 1600, height: 900 });
     await expect(page.locator('#colRight')).not.toHaveClass(/collapsed/);
     await expect(page.locator('#runBtn')).toBeInViewport();
@@ -126,7 +126,8 @@ test.describe('UI review improvements', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const theme of ['dark', 'light']) {
       await page.evaluate(value => setWorkspaceTheme(value), theme);
-      await expect(page.locator('#mobileSessionName')).toHaveText('Quick Playground');
+      await expect(page.locator('#currentItemTitle')).toHaveText('Quick Playground');
+      await expect(page.locator('#sessionMenuTrigger')).toBeInViewport();
       await expect(page.locator('#modeSwitcher')).toBeInViewport();
       await expect(page.locator('#runBtn')).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

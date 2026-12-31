@@ -1,3 +1,67 @@
+// Worker execution lifecycle and output freshness.
+let activeTransform = null;
+let transformTimeLimitMs = 60000;
+let outputRun = { completed: false, stale: false, stamp: '', elapsed: '', failure: '' };
+
+function executeTransform(payload) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try { worker = new Worker('lib/execution-worker.js'); }
+    catch (error) { reject(error); return; }
+    const cancel = document.getElementById('cancelTransformBtn');
+    const limit = transformTimeLimitMs;
+    const timeout = setTimeout(() => stop(new Error('Transform exceeded ' + limit / 1000 + ' seconds. Change the time limit in Settings or simplify the stylesheet.')), limit);
+    const cleanup = () => {
+      clearTimeout(timeout);
+      worker.terminate();
+      if (activeTransform?.worker === worker) activeTransform = null;
+      if (cancel) cancel.hidden = true;
+    };
+    const stop = error => { cleanup(); reject(error); };
+    activeTransform = { worker, stop };
+    if (cancel) cancel.hidden = false;
+    worker.onmessage = ({ data }) => {
+      if ('message' in data) { clog('xsl:message → ' + data.message, 'warn'); return; }
+      cleanup();
+      if (data.error) reject(Object.assign(new Error(data.error.message), data.error));
+      else resolve(data);
+    };
+    worker.onerror = event => stop(new Error(event.message || 'Execution worker could not start. Reload and try again.'));
+    worker.onmessageerror = () => stop(new Error('Execution worker returned an unreadable result.'));
+    worker.postMessage(payload);
+  });
+}
+
+function cancelTransform(silent = false) {
+  // Settle the outgoing result before mode/session changes can reset its state.
+  if (silent && activeTransform) finishOutputFailure('Cancelled');
+  activeTransform?.stop(Object.assign(new Error('Transform cancelled'), { name: 'AbortError', silent }));
+}
+
+function renderOutputRunState() {
+  const el = document.getElementById('outputRunStatus');
+  if (!el) return;
+  el.hidden = !outputRun.completed && !outputRun.failure && !outputRun.running;
+  el.classList.toggle('stale', outputRun.stale || Boolean(outputRun.failure));
+  const previous = outputRun.completed ? ' · Previous result: ' + outputRun.stamp : '';
+  el.textContent = outputRun.running ? 'Running…' + previous
+    : outputRun.failure ? outputRun.failure + previous
+    : outputRun.stale ? 'Inputs changed — run again · Last run ' + outputRun.stamp
+    : 'Completed · ' + Math.round(Number(outputRun.elapsed)) + ' ms';
+}
+
+function beginOutputRun() { outputRun.failure = ''; outputRun.running = true; renderOutputRunState(); }
+function finishOutputRun(elapsed) {
+  outputRun = { completed: true, stale: false, stamp: new Date().toLocaleTimeString(), elapsed, failure: '' };
+  renderOutputRunState();
+}
+function finishOutputFailure(message) { outputRun.running = false; outputRun.failure = message; renderOutputRunState(); }
+function markOutputStale() { if (outputRun.completed) { outputRun.stale = true; renderOutputRunState(); } }
+function resetOutputRunState() {
+  outputRun = { completed: false, stale: false, stamp: '', elapsed: '', failure: '' };
+  renderOutputRunState();
+}
+
 // Spinner for the Run button's running state.
 const _RUN_BTN_SPINNER = `<svg class="spinner" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><circle cx="8" cy="8" r="6" stroke-opacity="0.3"/><path d="M8 2a6 6 0 0 1 6 6" stroke-linecap="round"/></svg>`;
 const _KBD_RUN = navigator.userAgent.includes('Mac') ? '⌘↵' : 'Ctrl+↵';
@@ -8,22 +72,18 @@ function _runBtnHtml(mode) {
   return `<i data-lucide="zap" width="14" height="14"></i> ${label} <span class="kbd">${_KBD_RUN}</span>`;
 }
 
-// Rewrite cpi:setHeader / cpi:setProperty to the js: namespace
+// Rewrite cpi:setHeader / cpi:setProperty to a private JavaScript namespace
 // (http://saxonica.com/ns/globalJS) which Saxon-JS maps to window.xxx().
 // Saxon evaluates ALL arguments (including dynamic ones) and calls our
 // JS interceptor with the real computed values.
 //
 // Rewrites:
-//   xmlns:cpi="..."  →  xmlns:js="http://saxonica.com/ns/globalJS"
-//   cpi:setHeader(   →  js:cpiSetHeader(
-//   cpi:setProperty( →  js:cpiSetProperty(
-//   'cpi' removed from exclude-result-prefixes
-//   'js'  added  to  exclude-result-prefixes (avoids leaking to output)
+//   A collision-free prefix maps to http://saxonica.com/ns/globalJS.
+//   Only executable XPath calls are rewritten; literal text is preserved.
+//   The private prefix is excluded from results; user namespaces stay intact.
 
-// Replace XML comments and CDATA with U+0001-bracketed index tokens so the
-// rewrite ignores `cpi:setHeader` etc. inside them. Placeholders preserve
-// newline count so Saxon-reported line numbers stay accurate. U+0001 is
-// forbidden in well-formed XML 1.0 so the token can't collide.
+// Shared scanner masks documentation and XPath literals at their original
+// offsets so rewrites preserve source line numbers.
 function rewriteCPICalls(xslt){return XSLTCore.rewriteCPICalls(xslt);}
 function ensureJsExcluded(xslt){return XSLTCore.ensureJsExcluded(xslt);}
 
@@ -58,10 +118,10 @@ function updateXMLValidationBadge() {
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(xmlSrc, 'text/xml');
-    const hasError = doc.getElementsByTagName('parsererror').length > 0;
+    const errorEl = getXMLParseError(doc);
+    const hasError = Boolean(errorEl);
 
     if (hasError) {
-      const errorEl = doc.getElementsByTagName('parsererror')[0];
       const errorMsg = errorEl?.textContent || 'XML parse error';
       badge.className = 'xml-validation-badge error';
       badge.innerHTML = '<span class="badge-icon">✗</span><span class="badge-text">Error</span>';
@@ -95,7 +155,7 @@ function buildParamsXPath() {
   const _userSeen = new Set(); // tracks names already seen in user-provided data
   [...kvData.headers, ...kvData.properties].forEach(row => {
     const k = row.name.trim();
-    const v = row.value.trim().replace(/'/g, "''");
+    const v = String(row.value ?? '').replace(/'/g, "''");
     if (!k) return;
     if (!isValidNCName(k)) {
       skipped.push(k);
@@ -117,9 +177,12 @@ function buildParamsXPath() {
     );
   }
   if (dupes.length) {
-    dupes.forEach(n =>
-      clog(`Warning: "${n}" exists in both Headers and Properties — property value used for $${n} param`, 'warn')
-    );
+    [...new Set(dupes)].forEach(n => {
+      const cross = kvData.headers.some(row => row.name.trim() === n) && kvData.properties.some(row => row.name.trim() === n);
+      clog(cross
+        ? `Warning: "${n}" exists in both Headers and Properties — property value used for $${n} param`
+        : `Warning: "${n}" has duplicate rows — last row used for $${n} param`, 'warn');
+    });
   }
   return `, 'stylesheet-params': map { ${entries.join(', ')} }`;
 }
@@ -325,9 +388,6 @@ async function runTransform() {
   if (activeTransform) return;
   if (!guardReady()) return;
 
-  consoleErrCount = 0;
-  updateConsoleErrBadge();
-
   const btn = document.getElementById('runBtn');
   const _runStart = performance.now();
   const _MIN_SPINNER_MS = 300;
@@ -352,8 +412,7 @@ async function runTransform() {
   }
   setStatus('Transforming…', 'busy');
 
-  // Editorial direction B: drives the inter-column data-flow line animation
-  // and the logomark arrow pulse. Cleared in the outer finally below.
+  // Keep shell controls in sync with execution; cleared in the outer finally.
   document.body.classList.add('running');
 
   try {
@@ -387,12 +446,11 @@ async function runTransform() {
       // Detect output language from content (CPI-relevant: XML, JSON, plain text/CSV/fixed).
       const _trimmed = output.trimStart();
       let _outLang = 'plaintext';
-      let _outValue = output;
+      const _outValue = output;
       if (_trimmed.startsWith('<')) {
         _outLang  = 'xml';
-        _outValue = prettyXML(output);
       } else if (_trimmed.startsWith('{') || _trimmed.startsWith('[')) {
-        try { _outValue = JSON.stringify(JSON.parse(_trimmed), null, 2); _outLang = 'json'; } catch (_) { /* not valid JSON, treat as plaintext */ }
+        try { JSON.parse(_trimmed); _outLang = 'json'; } catch (_) { /* not valid JSON, treat as plaintext */ }
       }
       monaco.editor.setModelLanguage(eds.out.getModel(), _outLang);
 
@@ -411,13 +469,13 @@ async function runTransform() {
       eds.out.updateOptions({ readOnly: false });
       eds.out.setValue(_outValue);
       eds.out.updateOptions({ readOnly: true });
-      // Editorial direction B: hide the empty-state hint once Output has content.
+      // Hide the empty-state hint after successful output.
       // Always set has-content on success — empty output is valid, not "no result".
       document.getElementById('outEdWrap')?.classList.add('has-content');
 
       // CPI-captured values (dynamic + static) take priority, then pass-through inputs.
-      const outHdrs  = cpiRuntime ? { ...cpiCaptured.headers } : {};
-      const outProps = cpiRuntime ? { ...cpiCaptured.properties } : {};
+      const outHdrs  = Object.assign(Object.create(null), cpiRuntime ? cpiCaptured.headers : {});
+      const outProps = Object.assign(Object.create(null), cpiRuntime ? cpiCaptured.properties : {});
       if (cpiRuntime) {
         capturedInputs.headers.filter(r => r.name.trim() && !(r.name.trim() in outHdrs))
                       .forEach(r => { outHdrs[r.name.trim()] = r.value; });
@@ -504,7 +562,7 @@ async function runTransform() {
           const trail = isTemplateLevel
             ? `↳ highlighted in XSLT editor at line ${errLine} (enclosing template — Saxon-JS does not pinpoint runtime-error instructions; scan downward)`
             : `↳ highlighted in XSLT editor at line ${errLine}`;
-          clog(trail, 'error');
+          clog(trail, 'info');
         } else {
           clog(`[Saxon] ${cleanMsg}`, 'error');
         }

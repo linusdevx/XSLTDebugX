@@ -132,12 +132,7 @@ class ModeManager {
 
     const colRight = document.getElementById('colRight');
     if (colRight) {
-      if (this.isXpath) {
-        // XPath always needs colRight visible for results; save XSLT state first (done in saveColumnState above).
-        colRight.classList.remove('collapsed');
-      } else {
-        colRight.classList.toggle('collapsed', Boolean(state.rightCollapsed));
-      }
+      colRight.classList.toggle('collapsed', Boolean(state.rightCollapsed));
     }
   }
 
@@ -188,7 +183,7 @@ class ModeManager {
       shareBtn.title = this.isXpath ? 'Sharing is only available in XSLT mode' : '';
     }
     if (runtimeStatus) runtimeStatus.hidden = this.isXpath;
-    const toolbarRuntime = document.getElementById('runtimeProfileSelect');
+    const toolbarRuntime = document.getElementById('runtimeProfileSwitcher');
     if (toolbarRuntime) toolbarRuntime.hidden = this.isXpath;
 
     const bar = document.getElementById('xpathBar');

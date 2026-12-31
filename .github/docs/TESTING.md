@@ -4,7 +4,7 @@
 
 XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the complete user workflows without mocking any backend systems.
 
-**Status**: ✅ 178 tests passing (Playwright 1.66.1, smoke + 14 workflow specs)
+Current validation results and scope are recorded in [FEATURE_VERIFICATION.md](../../docs/FEATURE_VERIFICATION.md). Use `npx playwright test --list` for the current test inventory; the suite includes the original workflows and focused layout, runtime, data-preservation, workspace, console and SEO regressions.
 
 ---
 
@@ -23,7 +23,7 @@ XSLTDebugX uses **Playwright** for end-to-end (E2E) testing. Tests verify the co
         ├── smoke.spec.js                        # 4 tests: smoke checks (incl. 1 SUMMARY)
         └── workflows/
             ├── mode-switching.spec.js           # 13 tests: XSLT ↔ XPath mode switching
-            ├── session-management.spec.js       #  8 tests: localStorage persistence
+            ├── session-management.spec.js       # Session snapshots and IndexedDB persistence
             ├── xpath-evaluation.spec.js         #  7 tests: XPath expression evaluation
             ├── xslt-transform.spec.js           #  8 tests: XSLT transformations
             ├── cpi-simulation.spec.js           # 12 tests: CPI headers/properties, interceptors
@@ -114,11 +114,11 @@ Tests switching between XSLT and XPath modes - 13 tests (12 real + 1 SUMMARY):
 **Run**: `npx playwright test tests/e2e/workflows/mode-switching.spec.js`
 
 ### 3. Session Management (`workflows/session-management.spec.js`)
-Tests IndexedDB/localStorage persistence - 8 tests (7 real + 1 SUMMARY):
-- ✅ should auto-save session to localStorage
+Tests mode-aware IndexedDB persistence through the legacy-shaped EditorPage snapshot helper:
+- ✅ should auto-save the active session
 - ✅ should persist session after page reload
 - ✅ should store output when transform runs
-- ✅ should maintain session mode (XSLT vs XPath) in localStorage
+- ✅ should maintain session mode (XSLT vs XPath) in IndexedDB settings
 - ✅ should restore session mode after reload
 - ✅ should preserve session across mode switches
 - ✅ should load empty editors on fresh start
@@ -290,8 +290,8 @@ await page.clickRun();                    // Click run button
 await page.runViaKeyboard();              // Ctrl+Enter
 
 // Session / Storage
-await page.getStoredSession();   // Returns session snapshot via sessionController.serializeDrafts()
-                                  // Falls back to localStorage['xdebugx-session-v1'] if unavailable
+await page.getStoredSession();   // Returns a legacy-shaped snapshot via sessionController.serializeDrafts()
+                                  // Test-helper compatibility fallback only: old localStorage key if controller unavailable
 await page.clearSession();       // Opens Session menu → clicks "Clear current content"
                                   // (uses #sessionMenuTrigger + role="menuitem" text match)
 
@@ -308,6 +308,7 @@ const mode = await page.getModeIndicator();
 
 - **`clearSession()`** uses the Session menu (`#sessionMenuTrigger`), not a direct button. The old `#clearSessionBtn` element no longer exists.
 - **`getStoredSession()`** returns a legacy-shaped object using `sessionController.serializeDrafts()` — it maps IndexedDB draft fields to the old localStorage field names for backwards compatibility with existing workflow specs.
+- The test helper's legacy-key fallback is not production restoration behavior. The app does not read or migrate the abandoned `xdebugx-session-v1` draft; named sessions and quick drafts live in IndexedDB.
 - **`loadFromShareUrl()`** handles the safe-ingress flow automatically: if `#incomingShareBackdrop` appears, it clicks "Open temporarily".
 - **`sessionController.getCurrentSession()`** returns the active named session for the current mode, or `null` for Quick Playground. Do not access `sessionController._activeSession` directly — use the public accessor.
 
@@ -388,7 +389,7 @@ expect(session.xmlXslt).toBeTruthy();
 1. **Keep tests focused** - One workflow per test
 2. **Use helper methods** - EditorPage abstracts DOM details
 3. **Wait for async operations** - Editor saves, animations, loads
-4. **Clean state** - Clear localStorage before each test
+4. **Clean state** - Use isolated browser contexts or reset the test IndexedDB database; clearing localStorage resets theme/mobile-notice preferences, not workspace sessions
 5. **Readable assertions** - Use `.toBeTruthy()` instead of checking length > 0
 6. **Test order doesn't matter** - Each test should be independent
 

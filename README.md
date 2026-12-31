@@ -152,19 +152,19 @@ Tested working with the current XSLTDebugX share-URL format. The plugin is third
 ## FAQ
 
 ### Can I use this for production CPI flows?
-**Yes, with testing.** XSLTDebugX simulates the CPI XSLT runtime accurately for standard XSLT 3.0 and CPI extension functions. Always test in your CPI development tenant before promoting to production.
+Use it to develop and debug a mapping step with simulated parameters, headers, properties, and CPI set functions. It does not emulate an entire SAP tenant or guarantee identical behavior in every runtime. Test the mapping in your CPI development tenant before promoting it.
 
 ### Does this work offline?
-**Partially.** After first load, the app works offline from browser cache. Monaco Editor and fonts come from CDN — offline mode may have degraded styling. Saxon-JS is bundled locally and works offline.
+Execution is local once the app and its dependencies have loaded. Monaco Editor and some UI assets come from CDNs, so the first load requires a connection and a later offline reload is not guaranteed.
 
 ### Can I save my work?
 **Yes.** Use the Explorer for named local sessions and folders, export a workspace ZIP backup, create a Share URL, or download individual panes. Browser data is device/profile-specific, so keep a backup for important work.
 
 ### Why is my XSLT slow?
-Large XML (>100 KB) or complex recursive templates can be slow — Saxon-JS is interpreted JavaScript, not compiled. Use `xsl:message` to identify bottleneck templates.
+Payload size, stylesheet compilation, and mapping complexity affect execution time. Use `xsl:message` to identify expensive templates. XSLT runs in a separate browser worker so editing remains responsive; Cancel and the Settings execution limit stop runaway runs.
 
-### Does this support XSLT 1.0?
-**No.** Saxon-JS 2.x is XSLT 3.0 only. Upgrade to `version="3.0"` or use an XSLT 1.0 processor.
+### Can I use an existing XSLT 1.0 or 2.0 stylesheet?
+The app targets XSLT 3.0 with Saxon-JS 2. Older stylesheets can run through the engine's backwards compatibility when their features are supported. The library includes an adapted SAP XSLT 2.0 purchase-order pattern, with an explicit numeric conversion for the string quantity parameter. This does not guarantee compatibility with every older processor or SAP runtime.
 
 ### Why are my namespaces stripped from output?
 Check `exclude-result-prefixes="cpi xs"` — namespaces declared but not in the exclude list will appear in output.
@@ -208,6 +208,8 @@ For more recipes (XPath empty results, lost session, console filtering), see **[
 
 Vanilla JavaScript with a static Cloudflare Pages build. Monaco Editor, Lucide, and pako load from pinned CDNs; Saxon-JS, fflate, and the xmldom execution worker are bundled locally.
 
+The UI uses one canonical stylesheet. JavaScript stays grouped by responsibility: execution and output state, UI controls, XPath and namespaces, file/case operations, and dialogs. Focused modules own pane resizing, runtime profiles, session management, and storage. Source and production builds use the same script order.
+
 | Component | Type | Purpose |
 |---|---|---|
 | **Monaco Editor** | CDN (`cdn.jsdelivr.net`) | Code editing & syntax highlighting |
@@ -222,7 +224,7 @@ Hosted on **Cloudflare Pages**, auto-deploys from `main`. CI (GitHub Actions) ru
 
 ## Security
 
-- **No backend, no telemetry** — the app is static HTML + JS. Your XML, XSLT, headers, properties, and XPath expressions never leave your browser. The deployed site uses anonymous, cookie-less GoatCounter pageview pings only.
+- **Local processing** — the app is static HTML + JS. Source content stays in your browser unless you explicitly transfer a share URL, case file, or backup. The deployed site uses anonymous, cookie-less GoatCounter pageview pings; source content is not included.
 - **Local runtime libraries** — fflate supports workspace backups; @xmldom/xmldom supplies the XML DOM in the browser worker. Monaco / Lucide / pako load from pinned CDNs; Saxon-JS is bundled locally. Build and test tools do not ship.
 - **Continuous scanning** — every push and PR is analysed by [CodeQL](https://github.com/linusdevx/XSLTDebugX/actions/workflows/codeql.yml) (`security-and-quality` query suite); [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/linusdevx/XSLTDebugX) scores repo practices weekly; Dependabot tracks dev-deps and GitHub Actions.
 - **Auditable** — full source under AGPL-3.0; the deployed bundle is reproducible from this repo via `npm run build`.

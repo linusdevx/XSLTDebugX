@@ -68,7 +68,7 @@ test.describe('workspace responsive containment', () => {
     expect(await page.evaluate(() => workspaceStore.getSetting('explorerWidth'))).toBe(320);
   });
 
-  test('Explorer shifts XSLT work into two panes and minimizes Output', async ({ page }) => {
+  test('Explorer preserves all selected panes when space narrows', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('http://localhost:8000', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.monaco-editor');
@@ -80,7 +80,7 @@ test.describe('workspace responsive containment', () => {
     });
 
     expect(await page.locator('#workspaceExplorer').evaluate(element => getComputedStyle(element).position)).toBe('static');
-    await expect(page.locator('#colRight')).toHaveClass(/collapsed/);
+    await expect(page.locator('#colRight')).not.toHaveClass(/collapsed/);
     const positions = await page.evaluate(() => {
       const ids = ['workspaceExplorer', 'colLeft', 'colCenter', 'colRight'];
       return ids.map(id => document.getElementById(id).getBoundingClientRect().left);

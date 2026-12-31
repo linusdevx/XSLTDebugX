@@ -11,6 +11,7 @@ const BACKUP_MAX_ENTRIES = 5000;
 const BACKUP_MAX_RATIO = 1200;
 const BACKUP_RECORD_SCHEMA_VERSION = 1;
 let pendingBackupImport = null;
+let backupImportGeneration = 0;
 let _backupImportReturnFocus = null;
 let _backupImportReturnToSettings = false;
 
@@ -252,9 +253,14 @@ async function validateWorkspaceBackup(input) {
 }
 
 async function prepareWorkspaceBackupImport(file) {
+  const generation = ++backupImportGeneration;
+  pendingBackupImport = null;
   const input = document.getElementById('backupImportInput');
   if (input) input.value = '';
   if (!file) return;
+  document.getElementById('backupImportConfirmBtn')?.toggleAttribute('disabled', true);
+  const pendingSummary = document.getElementById('backupImportSummary');
+  if (pendingSummary) pendingSummary.textContent = 'Validating backup…';
   const settings = document.getElementById('workspaceSettingsBackdrop');
   _backupImportReturnToSettings = Boolean(settings?.classList.contains('open'));
   _backupImportReturnFocus = _backupImportReturnToSettings
@@ -265,13 +271,16 @@ async function prepareWorkspaceBackupImport(file) {
   if (error) { error.hidden = true; error.textContent = ''; }
   try {
     if (!Number.isFinite(file.size) || file.size > BACKUP_MAX_ZIP_BYTES) throw new Error('Backup ZIP is too large.');
-    pendingBackupImport = await validateWorkspaceBackup(await file.arrayBuffer());
+    const validated = await validateWorkspaceBackup(await file.arrayBuffer());
+    if (generation !== backupImportGeneration) return;
+    pendingBackupImport = validated;
     const { counts } = pendingBackupImport.manifest;
     const summary = document.getElementById('backupImportSummary');
     if (summary) summary.textContent = `${counts.workspaces} workspace${counts.workspaces === 1 ? '' : 's'} · ${counts.folders} folder${counts.folders === 1 ? '' : 's'} · ${counts.sessions} saved item${counts.sessions === 1 ? '' : 's'}`;
     document.getElementById('backupImportBackdrop')?.classList.add('open');
     document.body.classList.add('modal-open');
   } catch (validationError) {
+    if (generation !== backupImportGeneration) return;
     pendingBackupImport = null;
     if (error) { error.hidden = false; error.textContent = validationError.message; }
     const summary = document.getElementById('backupImportSummary');
@@ -287,6 +296,7 @@ async function prepareWorkspaceBackupImport(file) {
 }
 
 function closeBackupImportDialog() {
+  backupImportGeneration++;
   pendingBackupImport = null;
   document.getElementById('backupImportBackdrop')?.classList.remove('open');
   document.body.classList.remove('modal-open');

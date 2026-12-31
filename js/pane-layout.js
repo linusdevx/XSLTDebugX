@@ -66,7 +66,10 @@ async function restorePaneLayout() {
   updatePaneSplitters();
   const layout = window.innerWidth < 900 ? null : await workspaceStore.getSetting('paneLayout:' + mode, null).catch(() => null);
   if (generation !== paneLayoutGeneration || mode !== paneLayoutModeKey()) return;
-  if (layout && window.innerWidth >= 900) applyPaneLayout(layout);
+  if (layout && window.innerWidth >= 900) {
+    applyPaneLayout(layout);
+    markWorkspaceViewCustom();
+  }
   else resetPaneLayoutStyles();
   setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 50);
 }
@@ -115,6 +118,7 @@ function startPaneResize(event) {
   event.preventDefault();
   paneResizeGeneration++;
   paneLayoutGeneration++;
+  markWorkspaceViewCustom();
   paneResizeState = {
     splitter, before, after,
     startX: event.clientX,
@@ -127,14 +131,22 @@ function startPaneResize(event) {
 
 function movePaneResize(event) {
   if (!paneResizeState) return;
-  const minimum = 220;
   const total = paneResizeState.beforeWidth + paneResizeState.afterWidth;
+  const minimum = Math.min(220, total / 2);
   const delta = event.clientX - paneResizeState.startX;
   const beforeWidth = Math.max(minimum, Math.min(total - minimum, paneResizeState.beforeWidth + delta));
   const afterWidth = total - beforeWidth;
   const workspace = document.querySelector('.workspace');
   if (!workspace) return;
+  if (!paneResizeState.widths) {
+    const ids = modeManager.isXpath ? ['colLeft', 'colRight'] : ['colLeft', 'colCenter', 'colRight'];
+    paneResizeState.widths = Object.fromEntries(ids
+      .filter(id => !document.getElementById(id).classList.contains('collapsed'))
+      .map(id => [id, document.getElementById(id).getBoundingClientRect().width]));
+  }
   workspace.classList.add('custom-pane-layout');
+  // Pin the untouched pane too: every custom flex basis must be defined.
+  for (const [id, width] of Object.entries(paneResizeState.widths)) workspace.style.setProperty('--' + id + '-basis', width + 'px');
   workspace.style.setProperty(`--${paneResizeState.before.id}-basis`, `${beforeWidth}px`);
   workspace.style.setProperty(`--${paneResizeState.after.id}-basis`, `${afterWidth}px`);
   eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout();
@@ -167,6 +179,7 @@ function keyboardPaneResize(event) {
   event.preventDefault();
   paneResizeGeneration++;
   paneLayoutGeneration++;
+  markWorkspaceViewCustom();
   const step = event.shiftKey ? 40 : 16;
   paneResizeState = {
     splitter: event.currentTarget, before, after, startX: 0,

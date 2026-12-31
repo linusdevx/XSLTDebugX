@@ -21,13 +21,11 @@ const stringValue = value => {
 };
 
 self.onmessage = ({ data }) => {
-  const messages = [];
-  const captured = { headers: {}, properties: {} };
+  const captured = { headers: Object.create(null), properties: Object.create(null) };
   const originalLog = console.log;
   console.log = (...args) => {
     if (typeof args[0] === 'string' && args[0].startsWith('xsl:message: ')) {
       const message = args[0].slice(13);
-      messages.push(message);
       self.postMessage({ message });
     }
   };
@@ -36,7 +34,6 @@ self.onmessage = ({ data }) => {
       ? XSLTCore.rewriteCPICalls(data.xslt)
       : { rewritten: data.xslt, hasCPI: false };
     if (hasCPI) {
-      rewritten = XSLTCore.ensureJsExcluded(rewritten);
       self.cpiSetHeader = (_exchange, name, value) => { captured.headers[stringValue(name)] = stringValue(value); return ''; };
       self.cpiSetProperty = (_exchange, name, value) => { captured.properties[stringValue(name)] = stringValue(value); return ''; };
     }

@@ -112,7 +112,11 @@ test('footer save feedback stays fully visible without a version badge', async (
       await expect(text).toBeInViewport();
       expect(await text.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await expect(page.locator('.stat-version-btn')).toHaveCount(0);
-      await expect(page.locator('#buildInfo')).toBeHidden();
+      if (width >= 768) {
+        await expect(page.locator('#buildInfo')).toBeVisible();
+        await expect(page.locator('#buildInfo')).toBeInViewport();
+        expect(await page.locator('#buildInfo').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      } else await expect(page.locator('#buildInfo')).toBeHidden();
     }
   }
 });

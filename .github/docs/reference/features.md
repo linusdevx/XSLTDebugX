@@ -20,7 +20,7 @@ applyTo:
 ### Core Monaco Integration
 - **Three editor instances**: `eds.xml`, `eds.xslt`, `eds.out` (`state.js`)
 - **Two XML models**: `xmlModelXslt`, `xmlModelXpath` for mode isolation (`state.js`)
-- **Active model routing**: Use `xpathEnabled ? xmlModelXpath : xmlModelXslt`
+- **Active model routing**: Use `modeManager.isXpath` to inspect the mode; `ModeManager` owns XML model switching.
 - **Themes**: `xdebugx` (dark) and `xdebugx-light` defined in `themes.js` (`MONACO_THEME_DARK`, `MONACO_THEME_LIGHT`) and registered by `editor.js`
 - **Theme toggle**: `toggleTheme()` in `ui.js`
 
@@ -38,14 +38,14 @@ applyTo:
 
 ### File Operations
 - **triggerUpload(pane)** → triggers hidden file input (`files.js`)
-- **handleUpload(event, pane)** → routes to active model based on `xpathEnabled` (`files.js`)
+- **handleUpload(event, pane)** → routes to the active model via `modeManager.isXpath` (`files.js`)
 - **downloadPane(pane, defaultName)** → downloads editor content as file (`files.js`)
 - **setupDragDrop(editorWrapId, pane)** → drag-and-drop handler (`files.js`)
 
 ### Word Wrap & Pane Actions
 - **toggleWordWrap(which)** → per-editor state in `_wrapState` (`panes.js`)
 - **copyPane(which)** → copies editor content to clipboard (`panes.js`)
-- **clearPane(which)** → clears editor, both XML models for 'xml' (`panes.js`)
+- **clearPane(which)** → clears the selected editor; XML affects only the active mode and preserves Undo (`panes.js`)
 
 ### Context Menu (Right-Click)
 - **Copy XPath — Exact**: Indexed XPath like `/Orders/Order[2]/Amount` (`editor.js`)
@@ -218,7 +218,7 @@ applyTo:
 - **CATEGORIES object** → 6 categories with labels + accent colors (`examples-data.js`)
 - **renderExSidebar()** → auto-generates category buttons with counts (`modal.js`)
 - **setExCat(cat)** → filters grid by category (`modal.js`)
-- **'all' category** → shows all 61 examples
+- **'all' category** → shows all 66 examples
 
 **Categories:**
 - `transform` — Data Transformation (8 examples)
@@ -229,7 +229,7 @@ applyTo:
 - `xpath` — XPath Explorer (19 examples)
 
 ### Example Structure
-- **EXAMPLES object** → 61 examples keyed by ID (`examples-data.js`)
+- **EXAMPLES object** → 66 examples keyed by ID (`examples-data.js`)
 - **Required fields**: `label`, `icon` (Lucide icon name, kebab-case string), `desc`, `cat`, `xml`, `xslt`
 - **Optional fields**: `headers`, `properties`, `xpathExpr`, `xpathHints`
 - **XPath examples** → have `xpathExpr` instead of `xslt`
@@ -425,7 +425,7 @@ applyTo:
 - **workspaceStore.updateSession(id, revision, patch)** → revision-based compare-and-set; throws `{ code: 'CONFLICT' }` if revision mismatches (`workspace-store.js`)
 - **workspaceStore.listSessions(filter)** → query with type/folder/search (`workspace-store.js`)
 - **workspaceStore.getDraft(key)** → get draft-xslt or draft-xpath (`workspace-store.js`)
-- **workspaceStore.putDraft(key, source)** → save draft (`workspace-store.js`)
+- **workspaceStore.putDraft({ id, type, source })** → save an independent mode draft (`workspace-store.js`)
 - **workspaceStore.getStorageStatus()** → `{ used, quota, persisted }` (`workspace-store.js`)
 - **Primary**: IndexedDB `xsltdebugx-workspace`
 - **Legacy**: localStorage `xdebugx-session-v1` (former quick-playground draft key, abandoned)
@@ -525,8 +525,10 @@ applyTo:
 
 ### Load Order (Critical — Defined in index.html)
 ```
-state.js → mode-manager.js → validate.js → panes.js → transform.js →
-examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js → editor.js
+workspace-store.js → state.js → mode-manager.js → runtime-profile.js →
+session-controller.js → validate.js → panes.js → transform-core.js → transform.js →
+examples-data.js → modal.js → files.js → ui.js → share.js → explorer.js →
+pane-layout.js → backup.js → xpath.js → themes.js → editor.js
 ```
 
 ### Global Variables (Always Available)
@@ -537,7 +539,7 @@ examples-data.js → modal.js → files.js → ui.js → share.js → xpath.js �
 - **modeManager** → `ModeManager` instance; mode is read via `modeManager.isXpath` (the `xpathEnabled` flag is a JSON-key only, not a live global)
 - **kvData** → `{ headers: [], properties: [] }`
 - **kvIdSeq** → auto-increment ID for KV rows
-- **EXAMPLES** → object with 61 examples
+- **EXAMPLES** → object with 66 examples
 - **CATEGORIES** → object with 6 category definitions
 - **consoleErrCount** → global error counter
 

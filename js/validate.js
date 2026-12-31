@@ -41,11 +41,18 @@ function markErrorLine(editor, lineNumber, message, oldDecor) {
   return dec;
 }
 
+// Browser parse failures use this namespace. A user element named parsererror
+// in ordinary XML is valid content, rather than a parser diagnostic.
+function getXMLParseError(doc) {
+  return doc.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror')[0] ||
+    doc.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'parsererror')[0] || null;
+}
+
 // Try to parse XML using DOMParser; return { ok, line, col, message }.
 function validateXML(src) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(src, 'application/xml');
-  const err = doc.querySelector('parsererror');
+  const err = getXMLParseError(doc);
   if (!err) return { ok: true };
 
   const text = err.textContent || '';
@@ -253,7 +260,8 @@ function _stripCommentsAndCDATA(src) {
 // Count top-level commas in an XPath argument list. Skips quoted strings and
 // nested parens. Returns arg count, -1 for empty list, or null if unbalanced.
 function _countTopLevelArgs(body) {
-  let depth = 0, commas = 0, q = null;
+  const nesting = [];
+  let commas = 0, q = null;
   for (let i = 0; i < body.length; i++) {
     const c = body[i];
     if (q) {
@@ -261,11 +269,15 @@ function _countTopLevelArgs(body) {
       continue;
     }
     if (c === '"' || c === "'") { q = c; continue; }
-    if (c === '(') { depth++; continue; }
-    if (c === ')') { if (depth === 0) return null; depth--; continue; }
-    if (c === ',' && depth === 0) commas++;
+    if (c === '(' || c === '[' || c === '{') { nesting.push(c); continue; }
+    if (c === ')' || c === ']' || c === '}') {
+      const expected = { ')': '(', ']': '[', '}': '{' }[c];
+      if (nesting.pop() !== expected) return null;
+      continue;
+    }
+    if (c === ',' && nesting.length === 0) commas++;
   }
-  if (depth !== 0 || q) return null;
+  if (nesting.length !== 0 || q) return null;
   return body.trim() === '' ? -1 : commas + 1;
 }
 
@@ -292,17 +304,17 @@ function validateCPIStructure(xsltSrc) {
   const errors = [];
   const warnings = [];
   const stripped = _stripCommentsAndCDATA(xsltSrc);
+  const callSource = XSLTCore.cpiCallSource(xsltSrc);
 
-  if (!/\bcpi:/.test(stripped)) return { errors, warnings };
+  if (!/\bcpi:/.test(callSource)) return { errors, warnings };
 
   const callRe = /\bcpi:([A-Za-z_][\w.-]*)\s*\(/g;
   let m;
   let firstSetCallLine = null;
-  while ((m = callRe.exec(stripped)) !== null) {
+  while ((m = callRe.exec(callSource)) !== null) {
     const fnName = m[1];
     const openIdx = m.index + m[0].length - 1;
-    const callText = `cpi:${fnName}(`;
-    const line = _findLineOf(xsltSrc, callText);
+    const line = xsltSrc.slice(0, m.index).split('\n').length;
 
     if (!_CPI_VALID_FNS.includes(fnName)) {
       errors.push({
@@ -315,12 +327,12 @@ function validateCPIStructure(xsltSrc) {
 
     if (firstSetCallLine === null) firstSetCallLine = line;
 
-    const closeIdx = _findMatchingParen(stripped, openIdx);
+    const closeIdx = _findMatchingParen(callSource, openIdx);
     if (closeIdx === -1) {
       errors.push({ line, message: `cpi:${fnName}(...) — unbalanced parentheses.` });
       continue;
     }
-    const body = stripped.slice(openIdx + 1, closeIdx);
+    const body = callSource.slice(openIdx + 1, closeIdx);
     const argCount = _countTopLevelArgs(body);
     if (argCount === null) {
       errors.push({ line, message: `cpi:${fnName}(...) — could not parse argument list.` });
@@ -347,9 +359,10 @@ function validateCPIStructure(xsltSrc) {
     }
     const firstArg = body.slice(0, firstArgEnd).trim();
     if (firstArg !== '$exchange') {
+      const originalFirstArg = stripped.slice(openIdx + 1, openIdx + 1 + firstArgEnd).trim();
       errors.push({
         line,
-        message: `cpi:${fnName} — first argument must be $exchange (got "${firstArg}"). ` +
+        message: `cpi:${fnName} — first argument must be $exchange (got "${originalFirstArg}"). ` +
                  `In CPI, $exchange is bound to the message exchange object.`
       });
     }
@@ -402,7 +415,7 @@ function preflight(xmlSrc, xsltSrc) {
   if (!xmlResult.ok) {
     clog(`[XML] line ${xmlResult.line}: ${xmlResult.message}`, 'error');
     xmlDecorations = markErrorLine(eds.xml, xmlResult.line, xmlResult.message, xmlDecorations);
-    clog(`↳ highlighted in XML editor at line ${xmlResult.line}`, 'error');
+    clog(`↳ highlighted in XML editor at line ${xmlResult.line}`, 'info');
     ok = false;
   }
 
@@ -410,7 +423,7 @@ function preflight(xmlSrc, xsltSrc) {
   if (!xsltResult.ok) {
     clog(`[XSLT] line ${xsltResult.line}: ${xsltResult.message}`, 'error');
     xsltDecorations = markErrorLine(eds.xslt, xsltResult.line, xsltResult.message, xsltDecorations);
-    clog(`↳ highlighted in XSLT editor at line ${xsltResult.line}`, 'error');
+    clog(`↳ highlighted in XSLT editor at line ${xsltResult.line}`, 'info');
     ok = false;
   }
 
@@ -431,7 +444,7 @@ function preflight(xmlSrc, xsltSrc) {
       const firstWithLine = cpi.errors.find(e => e.line);
       if (firstWithLine) {
         xsltDecorations = markErrorLine(eds.xslt, firstWithLine.line, firstWithLine.message, xsltDecorations);
-        clog(`↳ highlighted in XSLT editor at line ${firstWithLine.line}`, 'error');
+        clog(`↳ highlighted in XSLT editor at line ${firstWithLine.line}`, 'info');
       }
       ok = false;
     }

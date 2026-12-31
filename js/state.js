@@ -133,6 +133,10 @@ function _getConsoleEls() {
 function clog(msg, type = 'info') {
   const { body, search } = _getConsoleEls();
   if (!body) return; // DOM not ready — drop message
+  msg = String(msg);
+  // Keep the user's place while reading older messages. A minimized console
+  // follows new messages so an automatically revealed error is immediately visible.
+  const followLatest = consoleState === 'minimized' || body.scrollHeight - body.clientHeight - body.scrollTop <= 24;
   const line = document.createElement('div');
   line.className = `log-line ${type}`;
   line.dataset.type = type;
@@ -171,7 +175,6 @@ function clog(msg, type = 'info') {
     if (t === 'error') consoleErrCount = Math.max(0, consoleErrCount - 1);
     body.removeChild(evicted);
   }
-  body.scrollTop = body.scrollHeight;
   if (type === 'error') {
     consoleErrCount++;
     // Auto-restore minimised console so errors aren't silently hidden.
@@ -179,6 +182,7 @@ function clog(msg, type = 'info') {
   } else if (type === 'warn') {
     if (consoleState === 'minimized') setConsoleState('normal');
   }
+  if (followLatest) body.scrollTop = body.scrollHeight;
   if (consoleErrCount !== errCountBefore) updateConsoleErrBadge();
 }
 

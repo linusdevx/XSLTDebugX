@@ -8,9 +8,7 @@ import { cpiBadSamples } from '../../fixtures/cpi-bad-samples.js';
  * accurate line numbers even for whitespace-rich expressions.
  */
 
-// Read messages directly from the console DOM. The page-object's
-// getConsoleMessages relies on a clog.getMessages() API that does not exist;
-// the real source of truth is the #consoleBody DOM tree.
+// Read messages directly from the console DOM, the source of truth for logs.
 async function readConsoleDom(testPage) {
   return await testPage.evaluate(() => {
     const lines = document.querySelectorAll('#consoleBody .log-line');

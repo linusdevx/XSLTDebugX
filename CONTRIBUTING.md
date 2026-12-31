@@ -65,7 +65,7 @@ Before submitting:
 - [ ] Manual browser test — no DevTools console errors
 - [ ] `npm run test:e2e` passes (Chromium — the only project enabled in `playwright.config.js` / CI)
 - [ ] Firefox manual smoke (optional) — Firefox/WebKit projects are commented out
-- [ ] IndexedDB workspace sessions persist after refresh; Quick Playground draft in localStorage as fallback
+- [ ] IndexedDB workspace sessions and independent Quick Playground drafts persist after refresh; legacy localStorage content remains untouched
 
 ---
 

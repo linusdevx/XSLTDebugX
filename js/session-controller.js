@@ -233,25 +233,34 @@
       }
     }
 
-    async clearCurrentDraft() {
-      await this.saveChain.catch(() => {});
-      await this.store.init();
+    clearCurrentDraft() {
+      // Capture the reset target before storage waits can yield to a mode change.
       const type = modeManager.isXpath ? 'xpath' : 'xslt';
-      if (this.temporaryModes.has(type)) {
-        setSaveIndicator('temporary');
-        return;
-      }
       const active = this.activeSessions[type];
-      if (active) {
-        const source = this.serializeDrafts()[type].source;
-        const updated = await this.store.updateSession(active.id, active.revision, { source });
-        this.activeSessions[type] = updated;
-        setSaveIndicator('saved');
-        if (typeof refreshExplorer === 'function') void refreshExplorer();
-        return;
-      }
-      await this.store.deleteDraft(`draft-${type}`);
-      setSaveIndicator('idle');
+      const source = this.serializeDrafts()[type].source;
+      const temporary = this.temporaryModes.has(type);
+      const generation = ++this.saveGeneration;
+      const updateIndicator = state => {
+        if (generation === this.saveGeneration && (modeManager.isXpath ? 'xpath' : 'xslt') === type) setSaveIndicator(state);
+      };
+      const operation = async () => {
+        await this.store.init();
+        if (temporary) { updateIndicator('temporary'); return; }
+        if (active) {
+          // An earlier queued save can advance this record's revision.
+          const current = this.activeSessions[type];
+          const revision = current?.id === active.id ? current.revision : active.revision;
+          const updated = await this.store.updateSession(active.id, revision, { source });
+          if (this.activeSessions[type]?.id === active.id) this.activeSessions[type] = updated;
+          updateIndicator('saved');
+          if (typeof refreshExplorer === 'function') void refreshExplorer();
+          return;
+        }
+        await this.store.deleteDraft(`draft-${type}`);
+        updateIndicator('idle');
+      };
+      this.saveChain = this.saveChain.catch(() => {}).then(operation);
+      return this.saveChain;
     }
 
     beginTemporary(type, title = 'Temporary session') {
@@ -453,7 +462,7 @@
         workspaceId: conflict.record.workspaceId,
         folderId: conflict.record.folderId,
         title,
-        source: conflict.source,
+        source: this.serializeDrafts()[type].source,
       });
       this.pendingConflicts[type] = null;
       if (typeof cancelPendingSave === 'function') cancelPendingSave();
@@ -467,6 +476,10 @@
       const label = document.getElementById('currentItemTitle');
       const type = modeManager.isXpath ? 'xpath' : 'xslt';
       if (label) label.textContent = current?.title || (this.temporaryModes.has(type) ? this.temporaryTitles[type] || 'Temporary session' : 'Quick Playground');
+      document.querySelectorAll('#explorerList .explorer-row[data-session-id]').forEach(row => {
+        if (row.dataset.sessionId === current?.id) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      });
       if (typeof syncSessionMenuState === 'function') syncSessionMenuState();
     }
   }
