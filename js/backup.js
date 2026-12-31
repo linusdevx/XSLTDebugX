@@ -321,7 +321,7 @@ async function confirmWorkspaceBackupImport() {
     return;
   }
   closeBackupImportDialog();
-  explorerView = 'all';
+  setExplorerView('all');
   clog(`Backup imported as copies · ${result.sessions} saved item${result.sessions === 1 ? '' : 's'} ✓`, 'success');
   showCopyToast(`✓ Imported ${result.sessions} saved item${result.sessions === 1 ? '' : 's'}`);
   await refreshExplorer().catch(error => logError('refreshExplorer after backup import', error));

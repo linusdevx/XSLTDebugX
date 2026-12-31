@@ -106,6 +106,8 @@ function setupDragDrop(editorWrapId, pane) {
   const el = document.getElementById(editorWrapId);
   if (!el) return;
 
+  _ensureDragResetGuard();
+
   el.addEventListener('dragover', e => {
     e.preventDefault();
     el.classList.add('drag-over');
@@ -129,5 +131,21 @@ function setupDragDrop(editorWrapId, pane) {
     reader.onerror = e  => clog(`Failed to read dropped file: ${file.name} (${e.target.error?.name ?? 'unknown error'})`, 'error');
     reader.readAsText(file);
   });
+}
+
+// A drag begun outside the editor (OS file drag) that is aborted outside any
+// pane never delivers dragend/drop to the pane element, so its .drag-over
+// highlight can linger. Clear every pane's highlight once the drag leaves the
+// window or ends anywhere. Bound once, document-level, regardless of pane count.
+let _dragResetGuardBound = false;
+function _ensureDragResetGuard() {
+  if (_dragResetGuardBound) return;
+  _dragResetGuardBound = true;
+  const clearAll = () => document.querySelectorAll('.drag-over')
+    .forEach(node => node.classList.remove('drag-over'));
+  document.addEventListener('dragend', clearAll);
+  document.addEventListener('drop', clearAll);
+  // relatedTarget null => pointer left the window entirely.
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) clearAll(); });
 }
 

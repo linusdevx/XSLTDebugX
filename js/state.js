@@ -201,7 +201,10 @@ function _withSuppress(flags, fn) {
 function scheduleSave() {
   if (_suppress.save) { _suppress.save = false; return; }
   clearTimeout(_saveTimer);
-  setSaveIndicator('saving');
+  // Don't flash "Saving…" for a temporary (unsaved) mode — saveQuickDrafts skips
+  // the write and would only correct the indicator back to "temporary" 800ms later.
+  const activeType = window.modeManager?.isXpath ? 'xpath' : 'xslt';
+  if (!window.sessionController?.temporaryModes?.has(activeType)) setSaveIndicator('saving');
   _saveTimer = setTimeout(saveState, 800);
 }
 

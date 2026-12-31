@@ -588,10 +588,6 @@ async function _showXPathResults(items, errorMsg, isError) {
   const body    = document.getElementById('xpathResultsBody');
   const countEl = document.getElementById('xpathMatchCount');
 
-  // Gen check before any DOM mutation — a clearXPathResults() call or a newer
-  // run increments _showXPathGen so we never corrupt the cleared/updated UI.
-  if (gen !== _showXPathGen) return;
-
   // Reveal real content (hides the empty-state overlay).
   bodyWrap?.classList.add('has-content');
   // Only minimise output section if visible (it's hidden in XPath mode).

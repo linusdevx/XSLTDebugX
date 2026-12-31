@@ -383,7 +383,9 @@ function renderExplorerSessions(list, sessions, search, workspaces = [], folders
       folderRow.setAttribute('role', 'button');
       folderRow.setAttribute('aria-label', `Folder ${folder.name}`);
       folderRow.dataset.folderId = folder.id;
-      const collapsed = !search && collapsedExplorerFolders.has(folder.id);
+      // Collapse only applies in the default "all" view. In recent/favorites a
+      // collapsed folder would hide its matching sessions, so force-expand there.
+      const collapsed = !search && explorerView === 'all' && collapsedExplorerFolders.has(folder.id);
       folderRow.setAttribute('aria-expanded', String(!collapsed));
       const name = document.createElement('span');
       name.textContent = `${collapsed ? '▸' : '▾'} ${folder.name}`;
