@@ -10,7 +10,7 @@
 
 ---
 
-**XSLT workspace** — a single grouped toolbar, white editor canvases, SAP-blue gradients, and Input → Transform → Output panes. This screenshot runs the SAP purchase-order example with input headers/properties, transformed XML, captured values, and the console:
+**XSLT workspace** — a single grouped toolbar, white editor canvases, SAP-blue gradients, and Input → Transform → Output panes. This screenshot runs **CPI Headers & Properties (Complete)** with input headers/properties, transformed XML, captured values, and the console:
 
 ![Current XSLTDebugX workspace — grouped toolbar with SAP IS runtime, three editors, CPI input/output values, and console](docs/screenshots/hero-xslt-mode.png)
 

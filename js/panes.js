@@ -200,3 +200,6 @@ function fmtEditor(which) {
   }
   clog(`${which.toUpperCase()} formatted`, 'info');
 }
+
+// Shared formatter used by editor.js and the command palette.
+Object.assign(window, { minifyXML });

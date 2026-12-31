@@ -72,21 +72,6 @@ function _runBtnHtml(mode) {
   return `<i data-lucide="zap" width="14" height="14"></i> ${label} <span class="kbd">${_KBD_RUN}</span>`;
 }
 
-// Rewrite cpi:setHeader / cpi:setProperty to a private JavaScript namespace
-// (http://saxonica.com/ns/globalJS) which Saxon-JS maps to window.xxx().
-// Saxon evaluates ALL arguments (including dynamic ones) and calls our
-// JS interceptor with the real computed values.
-//
-// Rewrites:
-//   A collision-free prefix maps to http://saxonica.com/ns/globalJS.
-//   Only executable XPath calls are rewritten; literal text is preserved.
-//   The private prefix is excluded from results; user namespaces stay intact.
-
-// Shared scanner masks documentation and XPath literals at their original
-// offsets so rewrites preserve source line numbers.
-function rewriteCPICalls(xslt){return XSLTCore.rewriteCPICalls(xslt);}
-function ensureJsExcluded(xslt){return XSLTCore.ensureJsExcluded(xslt);}
-
 // Valid XML NCName: starts with letter or underscore, then letters/digits/.-_
 function isValidNCName(name) {
   return /^[A-Za-z_][\w.\-]*$/.test(name);
@@ -579,3 +564,6 @@ async function runTransform() {
     if (!activeTransform) document.body.classList.remove('running');
   }
 }
+
+// Shared execution API for toolbar handlers and mode/session lifecycle changes.
+Object.assign(window, { cancelTransform, resetOutputRunState, runTransform });

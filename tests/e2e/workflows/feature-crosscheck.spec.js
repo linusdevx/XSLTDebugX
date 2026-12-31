@@ -17,10 +17,17 @@ for (const mode of ['xslt', 'xpath']) {
       xmlModelXslt.setValue('<mapping>\n  <item>1</item>\n</mapping>');
       xmlModelXpath.setValue('<query>\n  <item>2</item>\n</query>');
     });
-    if (mode === 'xpath') await page.locator('#modeBtnXpath').click();
+    if (mode === 'xpath') {
+      await page.locator('#modeBtnXpath').click();
+      await page.waitForFunction(() => !modeSwitchPending && eds.xml.getModel() === xmlModelXpath);
+    }
     const before = await page.evaluate(() => ({ xslt: xmlModelXslt.getValue(), xpath: xmlModelXpath.getValue() }));
-    await page.locator('#xmlEd .view-line').first().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Minify XML', exact: true }).click();
+    await page.evaluate(() => eds.xml.focus());
+    await page.keyboard.press('F1');
+    await page.getByRole('combobox', { name: 'input', exact: true }).fill('>Minify XML');
+    await expect(page.locator('.quick-input-widget .monaco-list-row.focused')).toContainText('Minify XML');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => eds.xml.getValue())).toBe(before[mode].replace(/>\s+</g, '><'));
     const after = await page.evaluate(() => ({ xslt: xmlModelXslt.getValue(), xpath: xmlModelXpath.getValue() }));
     const other = mode === 'xslt' ? 'xpath' : 'xslt';
     expect(after[mode]).toBe(before[mode].replace(/>\s+</g, '><'));

@@ -109,7 +109,6 @@ function toggleSideCol(side) {
   const col = document.getElementById(side === 'left' ? 'colLeft' : 'colRight');
   if (!col) return;
   col.classList.toggle('collapsed');
-  explorerOutputWasCollapsed = null;
   markWorkspaceViewCustom();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
   if (typeof restorePaneLayout === 'function') void restorePaneLayout();
@@ -375,7 +374,6 @@ function setWorkspaceView(view) {
   const center = document.getElementById('colCenter');
   const right = document.getElementById('colRight');
   if (!left || !center || !right) return;
-  explorerOutputWasCollapsed = null;
   customWorkspaceViews[modeManager.isXpath ? 'xpath' : 'xslt'] = false;
   if (typeof resetExplorerWidth === 'function') resetExplorerWidth();
   if (modeManager.isXpath) {
@@ -516,3 +514,6 @@ document.addEventListener('DOMContentLoaded', () => {
     input.insertAdjacentElement('beforebegin', button);
   }
 });
+
+// editor.js initializes preferences after Monaco creation; panes/state use undo.
+Object.assign(window, { restoreEditorPreferences, offerClearUndo, offerSessionUndo });

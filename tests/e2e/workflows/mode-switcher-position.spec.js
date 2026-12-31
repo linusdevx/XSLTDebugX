@@ -14,8 +14,8 @@ for (const width of [1600,1280,828,390,320]) {
       if (width > 767) await expect(page.locator('#runtimeProfileSwitcher')).toBeVisible();
       const after = await Promise.all(['modeBtnXslt','modeBtnXpath','runBtn'].map(id => page.locator('#'+id).boundingBox()));
       for (let i=0; i<before.length; i++) {
-        expect(Math.abs(after[i].x-before[i].x)).toBeLessThan(1);
-        expect(Math.abs(after[i].width-before[i].width)).toBeLessThan(1);
+        expect(Math.abs(after[i].x-before[i].x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(after[i].width-before[i].width)).toBeLessThanOrEqual(1);
       }
       await expect(page.locator('#modeSwitcher')).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

@@ -48,6 +48,8 @@ npm run test:e2e:debug   # Debugger mode
 
 ---
 
+Local tests use half the available logical CPUs, capped at six workers. CI uses four. Override with `npm run test:e2e -- --workers=4` if other apps are using substantial memory.
+
 ## UI Review Tools
 
 Start the app from the repository root with `npm run serve`, or use `npm run build` and `npm run preview` to review the production bundle. Install the Playwright Chromium browser once with `npx playwright install chromium`. These tools use isolated browser profiles.

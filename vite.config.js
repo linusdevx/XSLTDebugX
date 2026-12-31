@@ -204,7 +204,12 @@ export default defineConfig({
 
         let html = readFileSync('index.html', 'utf8');
         if (isPreview) html = html.replace('content="index, follow"', 'content="noindex, nofollow"');
-        html = html.replace(/<script(?: defer)? src="js\/[^"]+"><\/script>\n?/g, '');
+        const appScriptTagPattern = /<script(?: defer)? src="js\/[^"]+"><\/script>\n?/g;
+        let previousHtml;
+        do {
+          previousHtml = html;
+          html = html.replace(appScriptTagPattern, '');
+        } while (html !== previousHtml);
         html = html.replace('src="./lib/SaxonJS2.js"', 'src="lib/' + saxonFile + '"');
         html = html.replace('src="./node_modules/fflate/umd/index.js"', 'src="lib/' + fflateFile + '"');
         if (cssFile) html = html.replace('href="css/style.css"', `href="${cssFile}"`);

@@ -109,15 +109,22 @@ async function deferFileReads(page) {
 test('a delayed file read cannot overwrite the other language mode', async ({ page }) => {
   await page.evaluate(() => eds.xml.setValue('<mapping/>'));
   await page.locator('#modeBtnXpath').click();
+  await page.waitForFunction(() => !modeSwitchPending && eds.xml.getModel() === xmlModelXpath);
   await page.evaluate(() => eds.xml.setValue('<query/>'));
   await page.locator('#modeBtnXslt').click();
+  await page.waitForFunction(() => !modeSwitchPending && eds.xml.getModel() === xmlModelXslt);
+  expect(await page.evaluate(() => ({ xslt: xmlModelXslt.getValue(), xpath: xmlModelXpath.getValue() })))
+    .toEqual({ xslt: '<mapping/>', xpath: '<query/>' });
   await deferFileReads(page);
   await page.locator('#uploadXml').setInputFiles({ name: 'delayed.xml', mimeType: 'application/xml', buffer: Buffer.from('<late-file/>') });
+  await page.waitForFunction(() => window.__pendingFileReads.length === 1);
   await page.locator('#modeBtnXpath').click();
+  await page.waitForFunction(() => !modeSwitchPending && eds.xml.getModel() === xmlModelXpath);
   await page.evaluate(() => window.__pendingFileReads[0].onload({ target: { result: '<late-file/>' } }));
   await expect(page.locator('#consoleBody')).toContainText('editor changed while the file was loading');
   expect(await page.evaluate(() => eds.xml.getValue())).toBe('<query/>');
   await page.locator('#modeBtnXslt').click();
+  await page.waitForFunction(() => !modeSwitchPending && eds.xml.getModel() === xmlModelXslt);
   expect(await page.evaluate(() => eds.xml.getValue())).toBe('<mapping/>');
 });
 

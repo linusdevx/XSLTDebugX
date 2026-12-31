@@ -1668,7 +1668,7 @@ body:not(.light) .header {
 .header .run-btn, body.light .header .run-btn {
   flex: 0 0 auto;
   min-width: 112px;
-  width: auto;
+  width: 112px;
   height: 32px;
   font-size: 12px;
   padding: 6px 10px;

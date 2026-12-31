@@ -910,3 +910,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const namespaces = document.getElementById('xpathNamespaces');
   if (namespaces) namespaces.ontoggle = () => { if (namespaces.open && !namespaceRows.length) detectXPathNamespaces(); };
 });
+
+// Existing namespace Add control calls this API from its HTML handler.
+Object.assign(window, { addXPathNamespace });

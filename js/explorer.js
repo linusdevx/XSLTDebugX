@@ -3,7 +3,6 @@
 let explorerView = 'all';
 let explorerResizeTimer = null;
 let explorerLastObservedWidth = 260;
-let explorerOutputWasCollapsed = null;
 let explorerRemoteRefreshTimer = null;
 let collapsedExplorerFolders = null;
 let explorerRefreshToken = 0;
@@ -85,15 +84,9 @@ window.addEventListener('workspace-storage-blocked', () => {
   }
 });
 
-function syncExplorerPaneLayout(open) {
+function syncExplorerPaneLayout() {
   if (!modeManager?.isXslt) return;
-  const output = document.getElementById('colRight');
-  if (!output) return;
   // Explorer resizing changes available width, not the user's selected panes.
-  if (explorerOutputWasCollapsed != null) {
-    output.classList.toggle('collapsed', explorerOutputWasCollapsed);
-    explorerOutputWasCollapsed = null;
-  }
   syncWorkspaceViewButtons();
 }
 
@@ -978,3 +971,6 @@ document.addEventListener('click', event => {
 });
 
 window.addEventListener('resize', () => syncExplorerPaneLayout(document.getElementById('workspaceExplorer')?.classList.contains('open')));
+
+// Layout presets in ui.js reset the persisted Explorer width.
+Object.assign(window, { resetExplorerWidth });

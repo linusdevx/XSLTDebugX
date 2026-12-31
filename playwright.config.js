@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { availableParallelism } from 'node:os';
 
 /**
  * Playwright E2E Configuration for XSLTDebugX
@@ -22,7 +23,7 @@ export default defineConfig({
   timeout: process.env.CI ? 120000 : 30000,
 
   /* Run tests in parallel on CI and locally */
-  workers: process.env.CI ? 4 : 2,
+  workers: process.env.CI ? 4 : Math.min(6, Math.max(1, Math.floor(availableParallelism() / 2))),
 
   /* Reporter to use */
   reporter: [

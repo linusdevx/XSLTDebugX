@@ -20,7 +20,14 @@ const stringValue = value => {
   return String(value);
 };
 
-self.onmessage = ({ data }) => {
+self.onmessage = event => {
+  // Dedicated-worker messages normally have an empty origin. Validate any
+  // explicit sender origin while preserving that private parent/worker channel.
+  if (event.origin && event.origin !== 'null' && event.origin !== self.location.origin) {
+    self.postMessage({ error: { message: 'Worker rejected an unexpected message origin.' } });
+    return;
+  }
+  const { data } = event;
   const captured = { headers: Object.create(null), properties: Object.create(null) };
   const originalLog = console.log;
   console.log = (...args) => {

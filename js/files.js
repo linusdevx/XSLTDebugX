@@ -208,3 +208,6 @@ async function importCurrentCase(file) {
     if (input) input.value = '';
   }
 }
+
+// Browser API used by the Settings dialog's case import/export controls.
+Object.assign(window, { exportCurrentCase, importCurrentCase });

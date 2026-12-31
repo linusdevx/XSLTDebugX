@@ -6,6 +6,9 @@ function cpiCallSource(xslt) {
   const blank = value => value.replace(/[^\r\n]/g, ' ');
   const source = xslt.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, blank);
   const output = blank(source).split('');
+  // Source offsets are data, not object property names. Preserve UTF-16 offsets
+  // without writing user-derived keys to an array or prototype-bearing object.
+  const executableCharacters = new Map();
   const expressionAttributes = new Set(['select', 'test', 'match', 'use', 'use-when', 'group-by', 'group-adjacent', 'group-starting-with', 'group-ending-with', 'count', 'from', 'value', 'initial-value']);
   const tagRe = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
   let tag;
@@ -31,7 +34,7 @@ function cpiCallSource(xslt) {
         if (comments) { index++; continue; }
         const token = quoteAt(index);
         if (token) {
-          if (!quote && (isExpression || braces)) output[offset + index] = '0';
+          if (!quote && (isExpression || braces)) executableCharacters.set(offset + index, '0');
           index += token.length;
           if (quote === token.value) {
             const next = quoteAt(index);
@@ -43,13 +46,13 @@ function cpiCallSource(xslt) {
         if (!quote) {
           if (!isExpression && value[index] === '{') braces++;
           else if (!isExpression && value[index] === '}') braces = Math.max(0, braces - 1);
-          else if (isExpression || braces) output[offset + index] = value[index];
+          else if (isExpression || braces) executableCharacters.set(offset + index, value[index]);
         }
         index++;
       }
     }
   }
-  return output.join('');
+  return output.map((character, index) => executableCharacters.get(index) ?? character).join('');
 }
 function rewriteCPICalls(xslt) {
   const JS_NS = 'http://saxonica.com/ns/globalJS';
