@@ -2,7 +2,7 @@
 
 let explorerView = 'all';
 let explorerResizeTimer = null;
-let explorerOutputWasCollapsed = null;
+let explorerLastObservedWidth = 260;
 let explorerRemoteRefreshTimer = null;
 let collapsedExplorerFolders = null;
 let explorerRefreshToken = 0;
@@ -84,24 +84,21 @@ window.addEventListener('workspace-storage-blocked', () => {
   }
 });
 
-function syncExplorerPaneLayout(open) {
-  if (window.innerWidth < 900) return;
-  if (!modeManager?.isXslt) {
-    if (!open) explorerOutputWasCollapsed = null;
-    return;
-  }
-  const output = document.getElementById('colRight');
-  if (!output) return;
-  if (open) {
-    if (explorerOutputWasCollapsed == null) explorerOutputWasCollapsed = output.classList.contains('collapsed');
-    output.classList.add('collapsed');
-  } else if (explorerOutputWasCollapsed != null) {
-    output.classList.toggle('collapsed', explorerOutputWasCollapsed);
-    explorerOutputWasCollapsed = null;
-  }
+function syncExplorerPaneLayout() {
+  if (!modeManager?.isXslt) return;
+  // Explorer resizing changes available width, not the user's selected panes.
+  syncWorkspaceViewButtons();
 }
 
-function toggleExplorer(force) {
+function resetExplorerWidth() {
+  explorerLastObservedWidth = 260;
+  const explorer = document.getElementById('workspaceExplorer');
+  if (explorer) explorer.style.width = '260px';
+  clearTimeout(explorerResizeTimer);
+  void workspaceStore.setSetting('explorerWidth', 260).catch(() => {});
+}
+
+function toggleExplorer(force, { persist = true } = {}) {
   const explorer = document.getElementById('workspaceExplorer');
   if (!explorer) return;
   const open = typeof force === 'boolean' ? force : !explorer.classList.contains('open');
@@ -109,9 +106,10 @@ function toggleExplorer(force) {
   document.getElementById('explorerBackdrop')?.classList.toggle('open', open);
   document.getElementById('explorerToggle')?.setAttribute('aria-expanded', String(open));
   document.body.classList.toggle('explorer-open', open);
-  syncExplorerPaneLayout(open);
+  syncExplorerPaneLayout();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
-  void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
+  if (typeof restorePaneLayout === 'function') void restorePaneLayout();
+  if (persist) void workspaceStore.setSetting('explorerOpen', open).catch(() => {});
   if (open) {
     void refreshExplorer();
     if (window.innerWidth < 900) requestAnimationFrame(() => document.getElementById('explorerSearch')?.focus());
@@ -192,6 +190,10 @@ async function openWorkspaceSettings() {
   const settingsProfile = document.getElementById('settingsRuntimeProfile');
   const settingsOpen = document.getElementById('settingsExplorerOpen');
   if (settingsTheme) settingsTheme.value = document.body.classList.contains('light') ? 'light' : 'dark';
+  const fontSize = document.getElementById('settingsEditorFontSize');
+  if (fontSize) fontSize.value = String(editorFontSize);
+  const executionLimit = document.getElementById('settingsExecutionLimit');
+  if (executionLimit) executionLimit.value = String(transformTimeLimitMs / 1000);
   if (settingsProfile) settingsProfile.value = runtimeProfile;
   if (settingsOpen) settingsOpen.checked = await workspaceStore.getSetting('explorerOpen', true).catch(() => true);
   await refreshWorkspaceSettingsStatus();
@@ -383,7 +385,9 @@ function renderExplorerSessions(list, sessions, search, workspaces = [], folders
       folderRow.setAttribute('role', 'button');
       folderRow.setAttribute('aria-label', `Folder ${folder.name}`);
       folderRow.dataset.folderId = folder.id;
-      const collapsed = !search && collapsedExplorerFolders.has(folder.id);
+      // Collapse only applies in the default "all" view. In recent/favorites a
+      // collapsed folder would hide its matching sessions, so force-expand there.
+      const collapsed = !search && explorerView === 'all' && collapsedExplorerFolders.has(folder.id);
       folderRow.setAttribute('aria-expanded', String(!collapsed));
       const name = document.createElement('span');
       name.textContent = `${collapsed ? '▸' : '▾'} ${folder.name}`;
@@ -408,6 +412,7 @@ function renderExplorerSessions(list, sessions, search, workspaces = [], folders
       };
       folderRow.addEventListener('click', () => setExpanded(folderRow.getAttribute('aria-expanded') !== 'true'));
       folderRow.addEventListener('keydown', event => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setExpanded(folderRow.getAttribute('aria-expanded') !== 'true'); }
         if (event.key === 'ArrowRight') { event.preventDefault(); setExpanded(true); }
         if (event.key === 'ArrowLeft') { event.preventDefault(); setExpanded(false); }
@@ -428,6 +433,7 @@ function renderExplorerSessionRow(list, session, workspaceFolders = [], depth = 
     const row = document.createElement('div');
     row.className = 'explorer-row';
     row.dataset.sessionId = session.id;
+    if (sessionController.getCurrentSession()?.id === session.id) row.setAttribute('aria-current', 'true');
     row.style.paddingLeft = `${7 + depth * 12}px`;
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
@@ -440,6 +446,7 @@ function renderExplorerSessionRow(list, session, workspaceFolders = [], depth = 
     const title = document.createElement('span');
     title.className = 'explorer-row-title';
     title.textContent = session.title;
+    title.title = session.title;
     const text = document.createElement('span');
     text.className = 'explorer-row-text';
     text.appendChild(title);
@@ -460,6 +467,7 @@ function renderExplorerSessionRow(list, session, workspaceFolders = [], depth = 
     row.append(main, actions);
     row.addEventListener('click', () => { void openExplorerSession(session.id).catch(reportExplorerActionError); });
     row.addEventListener('keydown', event => {
+      if (event.target !== event.currentTarget) return;
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openExplorerSession(session.id).catch(reportExplorerActionError); }
       if (event.key === 'F2') { event.preventDefault(); void renameExplorerSession(session).catch(reportExplorerActionError); }
       if (event.key === 'Delete') { event.preventDefault(); void trashExplorerSession(session).catch(reportExplorerActionError); }
@@ -879,14 +887,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     workspaceStore.getSetting('explorerWidth', 260).catch(() => 260),
   ]);
   const explorer = document.getElementById('workspaceExplorer');
-  if (explorer) explorer.style.width = `${Math.max(220, Math.min(360, Number(savedWidth) || 260))}px`;
-  toggleExplorer(open);
+  explorerLastObservedWidth = Math.max(220, Math.min(360, Number(savedWidth) || 260));
+  if (explorer) explorer.style.width = `${explorerLastObservedWidth}px`;
+  toggleExplorer(open && window.innerWidth >= 900, { persist: false });
   document.getElementById('explorerSearch')?.addEventListener('input', () => void refreshExplorer());
   if (explorer && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(entries => {
       if (window.innerWidth < 900 || !explorer.classList.contains('open')) return;
+      syncExplorerPaneLayout();
+      void restorePaneLayout();
       const width = Math.round(entries[0].target.getBoundingClientRect().width);
       if (width < 220 || width > 360) return;
+      if (width !== explorerLastObservedWidth) {
+        explorerLastObservedWidth = width;
+        markWorkspaceViewCustom();
+      }
       clearTimeout(explorerResizeTimer);
       explorerResizeTimer = setTimeout(() => {
         void workspaceStore.setSetting('explorerWidth', width).catch(() => {});
@@ -954,3 +969,8 @@ document.addEventListener('click', event => {
   if (!event.target.closest('.current-item')) toggleSessionMenu(false);
   if (!event.target.closest('.explorer-row-menu-wrap')) _closeExplorerMenus();
 });
+
+window.addEventListener('resize', () => syncExplorerPaneLayout());
+
+// Layout presets in ui.js reset the persisted Explorer width.
+Object.assign(window, { resetExplorerWidth });

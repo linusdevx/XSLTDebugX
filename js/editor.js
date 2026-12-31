@@ -37,7 +37,7 @@ require(['vs/editor/editor.main'], () => {
     automaticLayout: true,
     folding: true,
     renderLineHighlight: 'all',
-    smoothScrolling: true,
+    smoothScrolling: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     cursorBlinking: 'blink',
     cursorSmoothCaretAnimation: 'off',
     bracketPairColorization: { enabled: true, independentColorPoolPerBracketType: true },
@@ -88,6 +88,7 @@ require(['vs/editor/editor.main'], () => {
   });
 
   modeManager.initializeModels(xmlModelXslt, xmlModelXpath);
+  void restoreEditorPreferences();
 
   // Remeasure fonts after load to fix cursor offset when JetBrains Mono loads async.
   document.fonts.ready.then(() => monaco.editor.remeasureFonts());
@@ -297,27 +298,9 @@ require(['vs/editor/editor.main'], () => {
     if (edits.length) editor.executeEdits('toggle-comment', edits);
   }
 
-  // Collapses whitespace outside quoted attributes.
+  // Share the token-aware formatter's whitespace rules. Text and CDATA are data.
   function _minifyXml(src) {
-    let result = src.replace(/>\s+</g, '><');
-    const parts = [];
-    let inDouble = false, inSingle = false;
-    for (let i = 0; i < result.length; i++) {
-      const ch = result[i];
-      if (!inDouble && !inSingle) {
-        if (ch === '"') { inDouble = true; parts.push(ch); }
-        else if (ch === "'") { inSingle = true; parts.push(ch); }
-        else if (/\s/.test(ch)) {
-          while (i + 1 < result.length && /\s/.test(result[i + 1])) i++;
-          parts.push(' ');
-        } else { parts.push(ch); }
-      } else {
-        if (inDouble && ch === '"') inDouble = false;
-        else if (inSingle && ch === "'") inSingle = false;
-        parts.push(ch);
-      }
-    }
-    return parts.join('');
+    return minifyXML(src);
   }
 
   // XML editor actions.
@@ -351,12 +334,9 @@ require(['vs/editor/editor.main'], () => {
       if (!src) return;
       const minified = _minifyXml(src);
       try {
-        _withSuppress(['save', 'validation'], () => {
-          ed.executeEdits('minify-xml', [{ range: ed.getModel().getFullModelRange(), text: minified }]);
-          const otherModel = modeManager.isXpath ? xmlModelXslt : xmlModelXpath;
-          if (otherModel) otherModel.setValue(minified);
-        });
-        scheduleSave();
+        ed.pushUndoStop();
+        ed.executeEdits('minify-xml', [{ range: ed.getModel().getFullModelRange(), text: minified }]);
+        ed.pushUndoStop();
         clog('XML minified ✓', 'success');
       } catch (error) { logError('Minify XML failed', error); }
     }
@@ -452,36 +432,32 @@ require(['vs/editor/editor.main'], () => {
   // any cpi: snippet.
   function _ensureCpiNamespace(ed) {
     const src = ed.getValue();
-    if (src.includes('xmlns:cpi=')) return;
-
-    const CPI_NS = ' xmlns:cpi="http://sap.com/it/"';
-    let updated = src.replace(
-      /(<xsl:(?:stylesheet|transform)\b)/,
-      `$1${CPI_NS}`
-    );
-
-    updated = updated.replace(
-      /(exclude-result-prefixes\s*=\s*)(["'])([^"']*)\2/g,
-      (_, attr, q, val) => {
-        const parts = val.split(/\s+/).filter(p => p !== 'cpi' && p !== '');
-        if (!val.includes('#all')) parts.push('cpi');
-        return attr + q + parts.join(' ') + q;
-      }
-    );
-
-    // If exclude-result-prefixes was absent entirely, inject it alongside xmlns:cpi
-    // so the cpi namespace node doesn't bleed into output elements.
-    if (!/(exclude-result-prefixes\s*=)/.test(src)) {
-      updated = updated.replace(
-        /( xmlns:cpi="http:\/\/sap\.com\/it\/")/,
-        '$1 exclude-result-prefixes="cpi"'
-      );
-    }
-
-    if (updated === src) {
+    const withoutComments = src.replace(/<!--[\s\S]*?-->/g, match => ' '.repeat(match.length));
+    const rootTag = withoutComments.match(/<xsl:(?:stylesheet|transform)\b(?:[^>"']|"[^"]*"|'[^']*')*>/);
+    if (!rootTag) {
       clog('⚠ Could not auto-add xmlns:cpi — add it manually to xsl:stylesheet', 'warn');
       return;
     }
+    let tag = src.slice(rootTag.index, rootTag.index + rootTag[0].length);
+    const attributes = value => [...value.matchAll(/([^\s=]+)\s*=\s*(["'])([\s\S]*?)\2/g)];
+    if (!attributes(tag).some(attr => attr[1] === 'xmlns:cpi')) tag = tag.replace(/(<xsl:(?:stylesheet|transform)\b)/, '$1 xmlns:cpi="http://sap.com/it/"');
+    const exclude = attributes(tag).find(attr => attr[1] === 'exclude-result-prefixes');
+    if (exclude) {
+      const parts = exclude[3].split(/\s+/).filter(Boolean);
+      if (!parts.includes('#all') && !parts.includes('cpi')) parts.push('cpi');
+      const attribute = 'exclude-result-prefixes=' + exclude[2] + parts.join(' ') + exclude[2];
+      tag = tag.slice(0, exclude.index) + attribute + tag.slice(exclude.index + exclude[0].length);
+    }
+
+    // If exclude-result-prefixes was absent entirely, inject it alongside xmlns:cpi
+    // so the cpi namespace node doesn't bleed into output elements.
+    if (!exclude) {
+      tag = tag.replace(/\/?>(?=$)/, end => ' exclude-result-prefixes="cpi"' + end);
+    }
+    const updated = src.slice(0, rootTag.index) + tag + src.slice(rootTag.index + rootTag[0].length);
+    if (updated === src) return;
+    const cursorOffset = ed.getModel().getOffsetAt(ed.getPosition());
+    const rootEnd = rootTag.index + rootTag[0].length;
 
     _withSuppress(['validation', 'save'], () => {
       ed.pushUndoStop();
@@ -491,7 +467,9 @@ require(['vs/editor/editor.main'], () => {
       }]);
       ed.pushUndoStop();
     });
-    clog('xmlns:cpi="http://sap.com/it/" added to xsl:stylesheet ✓', 'success');
+    const nextOffset = cursorOffset >= rootEnd ? cursorOffset + tag.length - rootTag[0].length : cursorOffset;
+    ed.setPosition(ed.getModel().getPositionAt(nextOffset));
+    clog('CPI namespace declaration and output exclusion checked ✓', 'success');
   }
 
 
@@ -738,6 +716,7 @@ require(['vs/editor/editor.main'], () => {
 
   eds.xslt.onDidChangeModelContent(() => {
     if (_suppress.validation) { _suppress.validation = false; return; }
+    markOutputStale();
     scheduleSave();
     // Clear immediately so stale markers don't linger while user types.
     monaco.editor.setModelMarkers(eds.xslt.getModel(), 'xsltdebugx', []);
@@ -749,6 +728,7 @@ require(['vs/editor/editor.main'], () => {
   eds.xml.onDidChangeModelContent(() => {
     // Synthetic content-change fires during model swap in toggleXPath.
     if (_suppress.xmlChange) { _suppress.xmlChange = false; return; }
+    if (modeManager.isXslt) markOutputStale();
     scheduleSave();
     if (_suppress.validation) { _suppress.validation = false; return; }
     monaco.editor.setModelMarkers(eds.xml.getModel(), 'xsltdebugx', []);
@@ -808,12 +788,12 @@ require(['vs/editor/editor.main'], () => {
       if (window._pendingShareData) {
         openIncomingShareDialog(window._pendingShareData);
       } else {
-        clog('Identity Transform loaded. Use Examples menu to load CPI scenarios.', 'info');
+        clog('Use Examples to explore XSLT, XPath and Cloud Integration scenarios.', 'info');
         // Pre-load default XPath so the bar is ready when user switches to XPath mode.
         const _defaultExpr = EXAMPLES.xpathNavigation?.xpathExpr ?? '';
         if (typeof _syncXPathInput === 'function') _syncXPathInput(_defaultExpr);
         else { const xi = document.getElementById('xpathInput'); if (xi) xi.value = _defaultExpr; }
-        void sessionController.restoreInitialSession();
+        window.initialSessionRestore = sessionController.restoreInitialSession();
         if (window._pendingShareError) openInvalidShareDialog(window._pendingShareError);
       }
 

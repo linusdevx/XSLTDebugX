@@ -21,7 +21,7 @@ Quick-start guide for local development, debugging, and testing XSLTDebugX.
 - **Git** — for cloning the repo
 - **A static HTTP server** — see [Running the App Locally](#running-the-app-locally)
 - **A modern browser** — Chrome, Firefox, Safari, or Edge
-- **Node.js** — required if you want to run tests or build for production; optional for local dev
+- **Node.js and npm** — required to install dependencies and generate the browser execution worker
 
 ### Clone the Repository
 
@@ -30,13 +30,13 @@ git clone https://github.com/linusdevx/XSLTDebugX.git
 cd XSLTDebugX
 ```
 
-No build step needed for local dev (use `npm run serve` from `package.json`); `npm install` required if you want to run tests or build for production.
+Run `npm install` once, then `npm run serve`. The serve lifecycle generates `lib/execution-worker.js` before starting the static server; a full production build is not required for source development.
 
 ---
 
 ## Running the App Locally
 
-Choose any of these static HTTP server options:
+Use `npm run serve` for source development. Before using another static server below, install dependencies and run `node scripts/build-worker.mjs` to generate the worker. Production preview uses `npm run build` followed by `npm run preview`.
 
 ### Option 1: npm run serve (recommended)
 
@@ -44,7 +44,7 @@ After running `npm install` once, use the script defined in `package.json`:
 
 ```bash
 npm run serve
-# Runs `http-server -p 8000 -c-1`
+# Generates the execution worker, then runs `http-server -p 8000 -c-1`
 # Accepting connections at http://localhost:8000
 ```
 
@@ -63,21 +63,14 @@ python -m http.server 8000
 # Serving HTTP on 0.0.0.0 port 8000 (http://localhost:8000/)
 ```
 
-### Option 4: Python 2 (legacy)
-
-```bash
-python -m SimpleHTTPServer 8000
-# Serving HTTP on 0.0.0.0 port 8000 (http://localhost:8000/)
-```
-
-### Option 5: PHP
+### Option 4: PHP
 
 ```bash
 php -S localhost:8000
 # Development Server started at http://localhost:8000
 ```
 
-### Option 6: VS Code Live Server Extension
+### Option 5: VS Code Live Server Extension
 
 1. Install extension: `ritwickdey.LiveServer`
 2. Right-click `index.html` → **Open with Live Server**
@@ -201,12 +194,12 @@ View persisted workspace data:
 
 **IndexedDB (primary — workspace sessions, folders, settings):**
 1. DevTools → **Application** tab
-2. Left sidebar → **Storage** → **IndexedDB** → **xdebugx-workspace-v1**
+2. Left sidebar → **Storage** → **IndexedDB** → **xsltdebugx-workspace**
 3. Explore object stores: `sessions`, `folders`, `drafts`, `settings`, `trash`
 
-**localStorage (secondary — quick-playground draft + legacy fallback):**
+**localStorage (preferences only — theme):**
 1. DevTools → **Application** tab → **localStorage**
-2. Look for key: `xdebugx-session-v1` (legacy quick-playground draft)
+2. The legacy `xdebugx-session-v1` quick-playground draft key is abandoned — it is not read by the current app (drafts live in IndexedDB)
 
 Inspect via console:
 ```javascript
@@ -218,8 +211,6 @@ await workspaceStore.getDraft('draft-xslt');
 await workspaceStore.getSetting('explorerOpen', true);
 // Storage usage
 await workspaceStore.getStorageStatus();
-// Legacy localStorage session (quick-playground fallback)
-JSON.parse(localStorage.getItem('xdebugx-session-v1'));
 ```
 
 Clear workspace for a fresh start:
@@ -303,9 +294,9 @@ Before committing or submitting a PR, verify:
 
 - [ ] **XSLT Mode** — Load an example, run it, output appears without errors
 - [ ] **XPath Mode** — Toggle to XPath, enter expression, nodes highlight in XML
-- [ ] **Keyboard Shortcuts** — Ctrl+Enter runs, Ctrl+B toggles mode, Ctrl+T toggles theme
+- [ ] **Keyboard Shortcuts** — Ctrl+Enter runs, Ctrl+B toggles Explorer, Ctrl+, opens Settings, Ctrl+/ opens Help
 - [ ] **Theme Toggle** — Switch dark/light, colors update correctly in all panes
-- [ ] **localStorage Persistence** — Refresh browser, state is restored
+- [ ] **IndexedDB Persistence** — Refresh browser; mode drafts and named sessions are restored independently
 - [ ] **Headers/Properties** — Add rows, run transform, values inject as `xsl:param`
 - [ ] **CPI Simulation** — Test `cpi:setHeader`, `cpi:setProperty`; verify Headers/Properties bind as `<xsl:param>`
 - [ ] **File Operations** — Upload files, download output, drag-and-drop works
@@ -340,7 +331,7 @@ Before committing or submitting a PR, verify:
 
 ### ✅ Examples Library
 
-- [ ] All 61 examples load without errors (current count is in `js/examples-data.js`)
+- [ ] All 66 examples load without errors (current count is in `js/examples-data.js`)
 - [ ] Example icons, labels, descriptions are correct
 - [ ] Categories filter correctly in modal
 - [ ] XPath hints display when loading XPath examples
@@ -375,7 +366,7 @@ Before committing or submitting a PR, verify:
 
 **Solution**:
 1. Check the Settings modal (Ctrl+,) — the Storage section shows `x.x MB used` or an error message
-2. Open DevTools → **Application** → **IndexedDB** → look for `xdebugx-workspace-v1`
+2. Open DevTools → **Application** → **IndexedDB** → look for `xsltdebugx-workspace`
 3. If blocked: close any other XSLTDebugX tabs, then reload
 4. Private/incognito mode: IndexedDB is in-session only — data is lost on tab close (this is expected)
 5. Check for `workspace-storage-blocked` events in Console
@@ -486,7 +477,7 @@ await workspaceStore.listSessions()         // All sessions
 await workspaceStore.getDraft('draft-xslt') // Quick-playground XSLT draft
 await workspaceStore.getStorageStatus()     // Storage usage
 
-// localStorage (legacy quick-playground draft)
+// localStorage (legacy quick-playground draft — abandoned, not read by the app)
 localStorage.getItem('xdebugx-session-v1')
 localStorage.clear()                        // Wipe localStorage only
 // Full clean start (deletes all IndexedDB data):

@@ -5,7 +5,9 @@
 > properties, cpi:setHeader / cpi:setProperty extension functions) so XSLT
 > mapping steps can be tested locally before deploying to an iFlow. Runs
 > entirely client-side using Monaco Editor and Saxon-JS 2. No installation.
-> No account. No data leaves the browser. Free and open source (AGPL-3.0).
+> No account. Editor contents are not uploaded to a transformation service.
+> Page assets use CDNs; shared links contain the source data they include.
+> Free and open source (AGPL-3.0).
 
 ## Core
 - [Live app](https://xsltdebugx.pages.dev/): the IDE — XSLT mode and XPath mode share a workspace; press Ctrl+Enter to run.
@@ -13,19 +15,21 @@
 - [README](https://github.com/linusdevx/XSLTDebugX#readme): features, screenshots, quick start.
 
 ## Documentation
+- [Getting started](https://xsltdebugx.pages.dev/guide.html): XSLT, XPath, CPI simulation, workspace saving, backups and practical limitations.
 - [Architecture](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/ARCHITECTURE.md): module layout, build pipeline, critical constraints.
 - [CPI simulation deep-dive](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TRANSFORM.md): how the cpi: namespace is rewritten to js: at runtime for Saxon-JS interception.
 - [Features reference](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/features.md): 200+ features with file locations.
-- [Examples catalog](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/examples-data.md): 61 built-in examples across 6 categories.
+- [Examples catalog](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/reference/examples-data.md): built-in XSLT, XPath and SAP CPI examples across six categories.
 - [Development guide](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/DEVELOPMENT.md): local setup, browser debugging.
 - [Testing guide](https://github.com/linusdevx/XSLTDebugX/blob/main/.github/docs/TESTING.md): Playwright E2E patterns.
 
 ## Limitations
-- XSLT 1.0 and 2.0 are not supported — Saxon-JS 2 targets XSLT 3.0 only.
+- The app targets XSLT 3.0 and XPath 3.1 with Saxon-JS 2. Validate compatibility with the runtime where a mapping will be deployed.
 - No server-side execution — everything runs in the browser; large documents may be slow.
 - CPI simulation covers `cpi:setHeader` and `cpi:setProperty` only; `getHeader`/`getProperty` are not extension functions (use `xsl:param` binding instead).
-- Share URL encodes the full session; very large stylesheets may exceed browser URL limits (~2 KB).
-- Sessions are saved to browser-local IndexedDB (workspace) and localStorage (Quick Playground draft); clearing browser storage loses all saved work.
+- Shared XSLT links encode case data; anyone with the link can read it. Large cases are better transferred with case JSON export.
+- Named sessions and Quick Playground drafts are saved to browser-local IndexedDB; clearing browser storage loses saved work. Export a workspace ZIP backup first.
+- Initial page loading uses CDN dependencies. Offline execution after loading is local; offline reload is not guaranteed.
 
 ## Optional
 - [Contributing](https://github.com/linusdevx/XSLTDebugX/blob/main/CONTRIBUTING.md)

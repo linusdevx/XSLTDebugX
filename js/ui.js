@@ -1,20 +1,33 @@
+// Workspace preferences and shared editor feedback.
+let editorFontSize = 13;
+
+function setEditorFontSize(size, save = true) {
+  editorFontSize = [12, 13, 14, 16, 18].includes(Number(size)) ? Number(size) : 13;
+  for (const editor of Object.values(eds)) editor?.updateOptions({ fontSize: editorFontSize });
+  const select = document.getElementById('settingsEditorFontSize');
+  if (select) select.value = String(editorFontSize);
+  if (save) void workspaceStore.setSetting('editorFontSize', editorFontSize).catch(error => logError('Could not save editor size', error));
+}
+function setExecutionTimeLimit(seconds, save = true) {
+  const value = [30, 60, 120].includes(Number(seconds)) ? Number(seconds) : 60;
+  transformTimeLimitMs = value * 1000;
+  const select = document.getElementById('settingsExecutionLimit');
+  if (select) select.value = String(value);
+  if (save) void workspaceStore.setSetting('executionTimeLimit', value).catch(error => logError('Could not save execution limit', error));
+}
+async function restoreEditorPreferences() {
+  const [size, limit] = await Promise.all([
+    workspaceStore.getSetting('editorFontSize', 13).catch(() => 13),
+    workspaceStore.getSetting('executionTimeLimit', 60).catch(() => 60),
+  ]);
+  setEditorFontSize(size, false);
+  setExecutionTimeLimit(limit, false);
+}
+
 function reinitIcons(container) {
   if (typeof lucide !== 'undefined') {
     lucide.createIcons(container ? { root: container } : undefined);
   }
-}
-
-function createRipple(e) {
-  const btn = e.currentTarget;
-  const circle = document.createElement('span');
-  const rect = btn.getBoundingClientRect();
-  const size = Math.max(rect.width, rect.height) * 2;
-  circle.style.width = circle.style.height = size + 'px';
-  circle.style.left = (e.clientX - rect.left - size / 2) + 'px';
-  circle.style.top = (e.clientY - rect.top - size / 2) + 'px';
-  circle.className = 'ripple-circle';
-  btn.appendChild(circle);
-  setTimeout(() => circle.remove(), 600);
 }
 
 function showCopyToast(message, duration = 1500, type = 'success') {
@@ -86,11 +99,17 @@ function showToast(message, { tone = 'success', duration, dedupeKey } = {}) {
   closeBtn.addEventListener('click', () => clearTimeout(timer));
 }
 
+const customWorkspaceViews = { xslt: false, xpath: false };
+function markWorkspaceViewCustom() {
+  customWorkspaceViews[modeManager.isXpath ? 'xpath' : 'xslt'] = true;
+  syncWorkspaceViewButtons();
+}
+
 function toggleSideCol(side) {
   const col = document.getElementById(side === 'left' ? 'colLeft' : 'colRight');
   if (!col) return;
   col.classList.toggle('collapsed');
-  syncWorkspaceViewButtons();
+  markWorkspaceViewCustom();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
   if (typeof restorePaneLayout === 'function') void restorePaneLayout();
   _layoutAfterTransition(col, 400);
@@ -101,6 +120,7 @@ let consoleErrCount = 0;
 let consoleHeight = 160;
 const CONSOLE_MIN_H = 80;
 const CONSOLE_MAX_VH = 0.7;
+let consoleLayoutFrame = null;
 
 function setConsoleState(state) {
   const panel = document.getElementById('consolePanel');
@@ -108,16 +128,17 @@ function setConsoleState(state) {
   panel.classList.toggle('minimized', state === 'minimized');
   consoleState = state;
 
-  // Relay Monaco continuously during the CSS transition (350ms spring) to prevent blank editor.
+  // Relayout during the transition; a new toggle cancels the previous loop.
+  if (consoleLayoutFrame !== null) cancelAnimationFrame(consoleLayoutFrame);
   const start = performance.now();
-  const duration = 400;
+  const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
   function pump(now) {
     eds.xml?.layout();
     eds.xslt?.layout();
     eds.out?.layout();
-    if (now - start < duration) requestAnimationFrame(pump);
+    consoleLayoutFrame = now - start < duration ? requestAnimationFrame(pump) : null;
   }
-  requestAnimationFrame(pump);
+  consoleLayoutFrame = requestAnimationFrame(pump);
 }
 
 function setConsoleHeight(px) {
@@ -161,19 +182,32 @@ function startConsoleResize(e) {
     });
   }
 
-  function onMove(ev) {
-    // Drag UP grows the console — invert the delta.
-    setConsoleHeight(startH - (ev.clientY - startY));
+  let resizeFrame = null;
+  let pendingHeight = startH;
+  function applyResize() {
+    resizeFrame = null;
+    setConsoleHeight(pendingHeight);
     relayoutEditors();
   }
-  function onUp() {
+  function onMove(ev) {
+    // Drag UP grows the console — invert the delta. Coalesce pointer events
+    // into one layout per animation frame.
+    pendingHeight = startH - (ev.clientY - startY);
+    if (resizeFrame === null) resizeFrame = requestAnimationFrame(applyResize);
+  }
+  function onUp(ev) {
+    if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+    if (ev.type === 'pointercancel') pendingHeight = startH;
+    applyResize();
     panel.classList.remove('dragging');
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
-    void workspaceStore?.setSetting('consoleHeight', consoleHeight).catch(() => {});
+    window.removeEventListener('pointercancel', onUp);
+    if (ev.type !== 'pointercancel') void workspaceStore?.setSetting('consoleHeight', consoleHeight).catch(error => logError('Could not save console height', error));
   }
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
 // Clicking the bar toggles minimize.
@@ -184,8 +218,8 @@ function handleConsoleBarClick(e) {
 function updateConsoleErrBadge() {
   const badge = document.getElementById('consoleErrBadge');
   if (!badge) return;
+  badge.textContent = String(consoleErrCount);
   if (consoleErrCount > 0) {
-    badge.textContent = consoleErrCount;
     badge.classList.add('visible');
   } else {
     badge.classList.remove('visible');
@@ -238,7 +272,7 @@ function applyConsoleSearch(query) {
     const matchesType = typeFilter === 'all'
       || t === typeFilter
       || (typeFilter === 'info' && t === 'success');
-    const matchesText = !term || line.textContent.toLowerCase().includes(term);
+    const matchesText = !term || (line.querySelector('.msg')?.textContent || '').toLowerCase().includes(term);
     line.style.display = matchesType && matchesText ? '' : 'none';
   });
 }
@@ -291,6 +325,7 @@ var handleHelpBackdropClick = _makeBackdropClose('helpModalBackdrop', closeHelpM
 function switchHelpTab(tab) {
   document.querySelectorAll('.help-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
+    btn.setAttribute('aria-pressed', String(btn.dataset.tab === tab));
   });
   document.getElementById('helpTabFeatures')?.classList.toggle('active', tab === 'features');
   document.getElementById('helpTabShortcuts')?.classList.toggle('active', tab === 'shortcuts');
@@ -327,7 +362,7 @@ function focusMobilePane(id) {
   const pane = document.getElementById(id);
   if (!workspace || !pane || window.innerWidth > 767) return;
   pane.classList.remove('collapsed');
-  workspace.scrollTo({ left: pane.offsetLeft, behavior: 'smooth' });
+  workspace.scrollTo({ left: pane.offsetLeft, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   setTimeout(() => {
     syncMobilePaneNav();
     eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout();
@@ -339,6 +374,8 @@ function setWorkspaceView(view) {
   const center = document.getElementById('colCenter');
   const right = document.getElementById('colRight');
   if (!left || !center || !right) return;
+  customWorkspaceViews[modeManager.isXpath ? 'xpath' : 'xslt'] = false;
+  if (typeof resetExplorerWidth === 'function') resetExplorerWidth();
   if (modeManager.isXpath) {
     left.classList.toggle('collapsed', view === 'output');
     center.classList.add('collapsed');
@@ -350,7 +387,7 @@ function setWorkspaceView(view) {
   }
   syncWorkspaceViewButtons();
   if (typeof updatePaneSplitters === 'function') updatePaneSplitters();
-  if (typeof restorePaneLayout === 'function') void restorePaneLayout();
+  if (typeof resetPaneLayout === 'function') void resetPaneLayout();
   setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 80);
 }
 
@@ -358,8 +395,9 @@ function syncWorkspaceViewButtons() {
   const leftCollapsed = document.getElementById('colLeft')?.classList.contains('collapsed');
   const rightCollapsed = document.getElementById('colRight')?.classList.contains('collapsed');
   const view = leftCollapsed ? 'output' : rightCollapsed ? 'edit' : 'all';
+  const explorerWidth = parseFloat(document.getElementById('workspaceExplorer')?.style.width) || 260;
   document.querySelectorAll('[data-workspace-view]').forEach(button => {
-    const active = button.dataset.workspaceView === view;
+    const active = explorerWidth === 260 && !customWorkspaceViews[modeManager.isXpath ? 'xpath' : 'xslt'] && button.dataset.workspaceView === view;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   });
@@ -407,3 +445,75 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.appendChild(banner);
   requestAnimationFrame(() => banner.classList.add('visible'));
 }());
+
+// Undo feedback and panel search controls.
+function offerClearUndo(model, before, label) {
+  if (!before) return;
+  showToast(label + ' cleared', { duration: 8000 });
+  const toast = document.getElementById('toastRegion')?.lastElementChild;
+  if (!toast) return;
+  const button = document.createElement('button');
+  button.className = 'settings-action';
+  button.textContent = 'Undo';
+  button.onclick = () => {
+    if (model.isDisposed() || model.getValue() !== '') {
+      showToast('Use the editor Undo command to preserve newer edits.', { tone: 'info' });
+      return;
+    }
+    model.undo();
+    if (model === eds.out?.getModel()) finishOutputFailure('Restored output — run again');
+    toast._dismiss?.();
+  };
+  toast.insertBefore(button, toast.lastElementChild);
+}
+
+function offerSessionUndo(snapshot) {
+  const type = modeManager.isXpath ? 'xpath' : 'xslt';
+  const id = sessionController.getCurrentSession()?.id;
+  const resetSource = JSON.stringify(sessionController.serializeDrafts()[type].source);
+  showToast('Current content reset', { duration: 8000 });
+  const toast = document.getElementById('toastRegion')?.lastElementChild;
+  if (!toast) return;
+  const button = document.createElement('button');
+  button.className = 'settings-action'; button.textContent = 'Undo';
+  button.onclick = () => {
+    const currentType = modeManager.isXpath ? 'xpath' : 'xslt';
+    if (currentType !== type || sessionController.getCurrentSession()?.id !== id || JSON.stringify(sessionController.serializeDrafts()[type].source) !== resetSource) {
+      showToast('Undo is available before editing or switching sessions.', { tone: 'info' });
+      return;
+    }
+    sessionController._applySource(type, snapshot);
+    sessionController._clearDerivedState(type);
+    scheduleSave();
+    toast._dismiss?.();
+  };
+  toast.insertBefore(button, toast.lastElementChild);
+}
+
+function togglePanelSearch(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.hidden = !input.hidden;
+  if (!input.hidden) input.focus();
+  else { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const title = document.getElementById('currentItemTitle');
+  if (title) new MutationObserver(() => {
+    document.getElementById('sessionMenuTrigger').title = title.textContent + ' · Session actions';
+  }).observe(title, { childList: true, subtree: true, characterData: true });
+  for (const id of ['hdrPanelSearch', 'propPanelSearch', 'outHdrPanelSearch', 'outPropPanelSearch', 'consoleSearch']) {
+    const input = document.getElementById(id);
+    if (!input) continue;
+    input.hidden = true;
+    const button = document.createElement('button');
+    button.className = 'panel-search-toggle';
+    button.type = 'button'; button.textContent = 'Search';
+    button.onclick = event => { event.stopPropagation(); togglePanelSearch(id); };
+    input.insertAdjacentElement('beforebegin', button);
+  }
+});
+
+// editor.js initializes preferences after Monaco creation; panes/state use undo.
+Object.assign(window, { restoreEditorPreferences, offerClearUndo, offerSessionUndo });

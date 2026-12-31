@@ -4,13 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester</title>
-  <meta name="description" content="Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.">
-  <meta name="keywords" content="SAP CPI XSLT tester, SAP CPI XSLT debugger, SAP Cloud Integration XSLT, SAP Integration Suite XSLT, CPI XSLT mapping, cloud integration XSLT, SAP CPI XPath testing, XSLT 3.0 IDE, XPath 3.1 tester, online XSLT editor, XSLT transformation online, XPath evaluator online, browser-based XSLT editor, Saxon-JS, online XML editor, XSLT development tool">
+  <title>XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester</title>
+  <meta name="description" content="Test XSLT 3.0 mappings and XPath 3.1 expressions in your browser. Simulate SAP CPI headers and properties, save local workspaces, and debug XML output.">
   <meta name="author" content="XSLTDebugX">
   <meta name="google-site-verification" content="2FIJQa0iXMS64h8tWPm5lUdskRuBHUzKXt8RxuyUlis">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#1e1e2e">
+  <meta name="theme-color" content="#0070f2">
   <meta name="application-name" content="XSLTDebugX">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,8 +18,8 @@
 
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester">
-  <meta property="og:description" content="Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.">
+  <meta property="og:title" content="XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester">
+  <meta property="og:description" content="Run XSLT 3.0 and XPath 3.1 locally in your browser, with SAP CPI simulation, saved workspaces, and an XML debugging console.">
   <meta property="og:url" content="https://xsltdebugx.pages.dev/">
   <meta property="og:site_name" content="XSLTDebugX">
   <meta property="og:locale" content="en_US">
@@ -32,8 +31,8 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration">
-  <meta name="twitter:description" content="Free XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings, XPath 3.1 expressions, and XML transformations online — no installation needed.">
+  <meta name="twitter:title" content="XSLTDebugX – Online XSLT 3.0 & XPath 3.1 Tester">
+  <meta name="twitter:description" content="Run XSLT 3.0 and XPath 3.1 locally in your browser, with SAP CPI simulation, saved workspaces, and an XML debugging console.">
   <meta name="twitter:domain" content="xsltdebugx.pages.dev">
   <meta name="twitter:image" content="https://xsltdebugx.pages.dev/og-image.png">
   <meta name="twitter:image:alt" content="XSLTDebugX — XSLT 3.0 IDE with XML input, XSLT stylesheet editor, XPath tester, and console output">
@@ -48,13 +47,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all';document.fonts.ready.then(function(){if(window.monaco)monaco.editor.remeasureFonts()})">
   <link rel="stylesheet" href="css/style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js" integrity="sha384-vH04Z+zI3w7R5bYp/CyMXrqL2G1nakpI6Sa1+0jVZGPBz42IYZJbJRRm9phihVLH" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@1.34.0/dist/umd/lucide.min.js" integrity="sha384-TkyaYJPudUfB9a60ZTQjPXXxBGDxeXJy48PDE1DeZnOdKs/QdAs3pP/B9ApNJIH8" crossorigin="anonymous"></script>
-  <script src="./node_modules/fflate/umd/index.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs/loader.js" integrity="sha384-tSPY4oVmbJKVAvy9W7NTVMqSrS/gYyJLECoFWtQ10h4qIDQTg1h3DSfF0eV2Bbbz" crossorigin="anonymous"></script>
-  <script src="./lib/SaxonJS2.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.2.0/pako.min.js" integrity="sha384-vH04Z+zI3w7R5bYp/CyMXrqL2G1nakpI6Sa1+0jVZGPBz42IYZJbJRRm9phihVLH" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.34.0/dist/umd/lucide.min.js" integrity="sha384-TkyaYJPudUfB9a60ZTQjPXXxBGDxeXJy48PDE1DeZnOdKs/QdAs3pP/B9ApNJIH8" crossorigin="anonymous"></script>
+  <script defer src="./node_modules/fflate/umd/index.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min/vs/loader.js" integrity="sha384-tSPY4oVmbJKVAvy9W7NTVMqSrS/gYyJLECoFWtQ10h4qIDQTg1h3DSfF0eV2Bbbz" crossorigin="anonymous"></script>
+  <script defer src="./lib/SaxonJS2.js"></script>
   <script>document.addEventListener('DOMContentLoaded', function() {
     if (typeof lucide !== 'undefined') lucide.createIcons();
     // Local-dev fallback: build pipeline injects the date over a placeholder
@@ -63,151 +62,48 @@
     if (bi && bi.dataset.placeholder === 'true') bi.textContent = 'Local dev';
   });</script>
 
-  <!-- Structured Data -->
+  <!-- Structured data describes the app; visible documentation lives in guide.html. -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "XSLTDebugX",
-    "alternateName": ["XSLT Debug X", "XSLTDebugX"],
-    "url": "https://xsltdebugx.pages.dev/",
-    "description": "Free browser-based XSLT 3.0 IDE for SAP Cloud Integration. Test CPI XSLT mappings online with Saxon-JS 2, headers, properties, and XPath 3.1 — no installation needed.",
-    "applicationCategory": "DeveloperApplication",
-    "applicationSubCategory": "IDE",
-    "operatingSystem": "Any (modern browser)",
-    "browserRequirements": "Requires a modern browser with ES2020 and WebAssembly support (Chrome, Firefox, Safari, Edge).",
-    "softwareRequirements": "Saxon-JS 2 (bundled), Monaco Editor (bundled). No installation required.",
-    "softwareVersion": "1.0.0",
-    "datePublished": "2026-03-04",
-    "dateModified": "2026-11-12",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "author": {
-      "@type": "Person",
-      "name": "Sunil Pharswan",
-      "url": "https://www.linkedin.com/in/sunilph/"
-    },
-    "featureList": [
-      "XSLT 3.0 transformation engine powered by Saxon-JS 2",
-      "XPath 3.1 expression evaluator and tester",
-      "Monaco Editor with XML/XSLT syntax highlighting and real-time validation",
-      "61 built-in examples across 6 categories",
-      "Workspace Explorer — save, organise, and search named XSLT and XPath sessions",
-      "Share transformations via URL — no account needed",
-      "SAP Cloud Integration header and property simulation",
-      "SAP Cloud Integration extension function support (cpi:setHeader, cpi:setProperty)",
-      "Dark and light theme",
-      "No installation — runs entirely in-browser",
-      "Export and import workspace backups"
-    ],
-    "screenshot": {
-      "@type": "ImageObject",
-      "url": "https://xsltdebugx.pages.dev/screenshot.png",
-      "width": 1280,
-      "height": 800,
-      "caption": "XSLTDebugX IDE — XML input, XSLT stylesheet, and transformation output panels with debug console"
-    },
-    "keywords": "SAP CPI XSLT tester, SAP CPI XSLT debugger, SAP Cloud Integration XSLT, SAP Integration Suite XSLT, CPI XSLT mapping, XSLT 3.0 IDE, XPath 3.1 tester, online XSLT editor, XML transformation online, browser-based XSLT editor, XPath evaluator online, Saxon-JS, XSLT development tool",
-    "inLanguage": "en",
-    "isAccessibleForFree": true,
-    "license": "https://www.gnu.org/licenses/agpl-3.0.html",
-    "sameAs": "https://github.com/linusdevx/XSLTDebugX"
-  }
-  </script>
-
-  <!-- FAQ schema — eligible for FAQ rich results in SERP. Answers mirror the noscript content. -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Does XSLTDebugX support SAP Cloud Integration?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. XSLTDebugX includes a SAP Cloud Integration runtime profile that simulates CPI message headers, exchange properties, and cpi:setHeader / cpi:setProperty extension functions — so you can test CPI XSLT mapping steps before deploying to an iFlow."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "What is XSLTDebugX?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration and a general-purpose XPath 3.1 tester. It lets you write and run XSLT stylesheets, evaluate XPath expressions, and inspect XML transformation output — all without installing anything."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Which XSLT and XPath versions does XSLTDebugX support?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "XSLTDebugX supports XSLT 3.0 transformations and XPath 3.1 expressions, powered by the Saxon-JS 2 engine. XSLT 1.0 and 2.0 are not supported."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I execute XML transformations in the browser?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. XSLTDebugX runs XSLT 3.0 transformations entirely in your browser using Saxon-JS 2. Paste XML input and an XSLT stylesheet, press Ctrl+Enter, and see the output immediately. No server, no upload, no account required."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I test XPath 3.1 expressions online?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. The XPath mode lets you evaluate XPath 3.1 expressions against any XML document with syntax highlighting, expression history, and live result highlighting in the source XML."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Does XSLTDebugX require installation?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "No. XSLTDebugX runs entirely in a modern browser — Chrome, Firefox, Safari, or Edge. There is nothing to install, and no account is required. Open the page and start writing XSLT."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Is XSLTDebugX free to use?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. XSLTDebugX is free, open-source (AGPL-3.0 licensed), and requires no account. It runs entirely in your browser — no XML, XSLT, or message data is sent to any server."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Does XSLTDebugX work offline?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "After the first load, XSLTDebugX runs entirely client-side — XSLT execution, XPath evaluation, and CPI simulation all happen in your browser with no network calls. Sessions and mappings are saved locally in your browser."
-        }
-      }
-    ]
-  }
-  </script>
-
-  <!-- Breadcrumb schema — single-page app, but a Home → Tool trail still helps Google build site links. -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {
-        "@type": "ListItem",
-        "position": 1,
-        "name": "Home",
-        "item": "https://xsltdebugx.pages.dev/"
-      },
-      {
-        "@type": "ListItem",
-        "position": 2,
-        "name": "Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester",
-        "item": "https://xsltdebugx.pages.dev/"
-      }
-    ]
-  }
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "@id": "https://xsltdebugx.pages.dev/#app",
+  "name": "XSLTDebugX",
+  "url": "https://xsltdebugx.pages.dev/",
+  "description": "Browser-based XSLT 3.0 and XPath 3.1 testing with local workspaces and SAP Cloud Integration simulation.",
+  "applicationCategory": "DeveloperApplication",
+  "applicationSubCategory": "IDE",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript, Web Workers, IndexedDB, and a modern browser.",
+  "softwareRequirements": "Saxon-JS 2 is included. Monaco Editor and page assets load from CDNs.",
+  "softwareVersion": "1.0.0",
+  "dateModified": "2026-12-31",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Sunil Pharswan",
+    "url": "https://www.linkedin.com/in/sunilph/"
+  },
+  "featureList": [
+    "XSLT 3.0 transformations in a cancellable browser worker",
+    "XPath 3.1 evaluation with namespace bindings and source highlighting",
+    "XML and XSLT editors with format, copy, wrap and download controls",
+    "Browser-local named workspaces, folders, favorites and Trash",
+    "SAP Cloud Integration header, property and extension-function simulation",
+    "Built-in XSLT, XPath and CPI examples",
+    "Shareable XSLT cases and local ZIP backups",
+    "Light and dark themes"
+  ],
+  "screenshot": "https://xsltdebugx.pages.dev/screenshot.png",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "sameAs": "https://github.com/linusdevx/XSLTDebugX"
+}
   </script>
 </head>
 <body class="light">
@@ -221,65 +117,11 @@
 
 <a class="skip-link" href="#runBtn">Skip to editor actions</a>
 
-<!-- SEO + a11y: real DOM content for crawlers that DO render JS (Googlebot etc.)
-     and for screen readers. Visually hidden via .seo-content (clip-path, off-screen)
-     but kept in the accessibility tree. The page H1 lives here. -->
-<section class="seo-content" aria-label="About XSLTDebugX">
-  <h1>XSLTDebugX – Free Online XSLT 3.0 IDE for SAP Cloud Integration & XPath 3.1 Tester</h1>
-  <p>XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration (CPI) developers. Test and debug CPI XSLT mapping steps online with real headers, exchange properties, and CPI extension functions — no deployment to SAP Integration Suite needed. It also works as a general-purpose XSLT 3.0 and XPath 3.1 development environment for any XML transformation workflow.</p>
-  <h2>SAP Cloud Integration XSLT Features</h2>
-  <ul>
-    <li>SAP Cloud Integration (CPI) runtime simulation with headers and exchange properties</li>
-    <li>cpi:setHeader and cpi:setProperty extension function support</li>
-    <li>Test CPI XSLT mapping steps before deploying to SAP Integration Suite iFlows</li>
-    <li>CPI-compatible Saxon-JS 2 engine — the same XSLT/XPath processor family used by SAP Integration Suite</li>
-    <li>SAP CPI XPath 3.1 expression testing against real XML payloads</li>
-  </ul>
-  <h2>XSLT 3.0 & XPath 3.1 Features</h2>
-  <ul>
-    <li>XSLT 3.0 transformation engine powered by Saxon-JS 2</li>
-    <li>XPath 3.1 expression evaluator with live result highlighting and expression history</li>
-    <li>Monaco Editor with XML/XSLT syntax highlighting and real-time error detection</li>
-    <li>Workspace Explorer — save, organise and search named XSLT and XPath sessions in browser-local storage</li>
-    <li>61 built-in examples covering basic to advanced XSLT 3.0 patterns, XPath expressions, and SAP CPI patterns</li>
-    <li>Share XSLT transformations via URL — no server or account needed</li>
-    <li>Dark and light theme support</li>
-    <li>Runs entirely in your browser — no installation, no data sent to servers</li>
-  </ul>
-  <h2>Use Cases</h2>
-  <ul>
-    <li>Test SAP Cloud Integration XSLT mappings offline before deploying to CPI iFlows</li>
-    <li>Debug CPI XSLT transformations with the actual headers, properties, and exchange context</li>
-    <li>Develop and test XSLT 3.0 stylesheets online without any local setup</li>
-    <li>Evaluate and debug XPath 3.1 expressions against sample XML documents</li>
-    <li>Validate XML structure and inspect XSLT transformation output</li>
-    <li>Learn XSLT 3.0 with interactive examples and instant feedback</li>
-  </ul>
-  <h2>Frequently Asked Questions</h2>
-  <dl>
-    <dt>What is XSLTDebugX?</dt>
-    <dd>XSLTDebugX is a free, browser-based XSLT 3.0 IDE for SAP Cloud Integration and a general-purpose XPath 3.1 tester. It runs entirely in your browser using Saxon-JS 2 — no installation or account needed.</dd>
-    <dt>Does XSLTDebugX support SAP Cloud Integration?</dt>
-    <dd>Yes. XSLTDebugX includes a SAP Cloud Integration runtime profile that simulates CPI message headers, exchange properties, and cpi:setHeader / cpi:setProperty extension functions — so you can test CPI XSLT mapping steps before deploying to an iFlow.</dd>
-    <dt>Which XSLT and XPath versions does XSLTDebugX support?</dt>
-    <dd>XSLT 3.0 and XPath 3.1, powered by Saxon-JS 2. XSLT 1.0 and 2.0 are not supported.</dd>
-    <dt>Can I execute XML transformations in the browser?</dt>
-    <dd>Yes. Paste XML input and an XSLT stylesheet, press Ctrl+Enter, and see the output immediately — no server or upload required.</dd>
-    <dt>Can I test XPath 3.1 expressions online?</dt>
-    <dd>Yes. The XPath mode evaluates XPath 3.1 expressions against any XML document with live result highlighting and expression history.</dd>
-    <dt>Does XSLTDebugX require installation?</dt>
-    <dd>No. It runs in any modern browser — Chrome, Firefox, Safari, or Edge. Open the page and start writing XSLT.</dd>
-    <dt>Is XSLTDebugX free to use?</dt>
-    <dd>Yes. XSLTDebugX is free and open-source (AGPL-3.0). No account required.</dd>
-    <dt>Does XSLTDebugX work offline?</dt>
-    <dd>After the first load, XSLTDebugX runs entirely client-side — XSLT execution, XPath evaluation, and CPI simulation all happen in your browser with no network calls.</dd>
-  </dl>
-</section>
-
 <!-- True no-JS fallback: shown only when JavaScript is disabled. -->
 <noscript>
+  <style>#loadingOverlay{display:none}</style>
   <div style="padding:2rem;max-width:800px;margin:0 auto;font-family:system-ui,sans-serif">
-    <p><strong>XSLTDebugX requires JavaScript.</strong> Please enable JavaScript in your browser to use the XSLT 3.0 debugger and XPath 3.1 tester.</p>
+    <p><strong>XSLTDebugX requires JavaScript.</strong> Please enable JavaScript in your browser to use the XSLT 3.0 debugger and XPath 3.1 tester. You can also read the <a href="guide.html">XSLT, XPath and CPI getting-started guide</a>.</p>
   </div>
 </noscript>
 
@@ -299,10 +141,8 @@
 </div>
 <!-- Header -->
 <header class="header">
-  <!-- Visual brand mark, not a heading: the page H1 lives in the .seo-content section above.
-       The mark is a stylized transform glyph: opening bracket, arrow, closing bracket —
-       readable as <X> → and as a forward-flow arrow. Picks up the SAP-blue gradient. -->
-  <div class="logo" role="img" aria-label="XSLTDebugX — Free Online XSLT 3.0 IDE for SAP Cloud Integration">
+  <!-- The visible product name is the page heading. -->
+  <div class="logo">
     <svg class="logo-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
       <defs>
         <linearGradient id="xd-mark-grad" x1="0" y1="0" x2="1" y2="1">
@@ -317,9 +157,10 @@
       <!-- forward-flow arrowhead in the middle -->
       <path class="logo-mark-arrow" d="M13 16 L19 16 M16.5 13 L19 16 L16.5 19" fill="none" stroke="url(#xd-mark-grad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <span class="logo-name">XSLTDebug<span class="logo-name-x">X</span></span>
+    <h1 class="logo-name" style="margin:0">XSLTDebug<span class="logo-name-x">X</span></h1>
   </div>
 
+  <div class="header-session-controls" role="group" aria-label="Current workspace and session">
   <button class="header-icon-btn explorer-toggle" id="explorerToggle" onclick="toggleExplorer()" aria-label="Toggle workspace Explorer" aria-expanded="true" aria-keyshortcuts="Control+b Meta+b" title="Explorer (Ctrl+B)">
     <i data-lucide="panel-left" width="15" height="15"></i>
   </button>
@@ -330,41 +171,50 @@
     <div class="session-menu" id="sessionMenu" role="menu" hidden>
       <button role="menuitem" onclick="toggleSessionMenu(false);createExplorerSession('xslt').catch(reportExplorerActionError)">New XSLT mapping</button>
       <button role="menuitem" onclick="toggleSessionMenu(false);createExplorerSession('xpath').catch(reportExplorerActionError)">New XPath query</button>
-      <button role="menuitem" onclick="toggleSessionMenu(false);saveCurrentAsCopy().catch(reportExplorerActionError)">Save as copy…</button>
+      <button role="menuitem" onclick="toggleSessionMenu(false);saveCurrentAsCopy().catch(reportExplorerActionError)">Save as named session…</button>
       <button role="menuitem" id="sessionMenuDuplicate" onclick="toggleSessionMenu(false);duplicateCurrentSession().catch(reportExplorerActionError)">Duplicate current</button>
       <span class="session-menu-separator"></span>
       <button role="menuitem" onclick="toggleSessionMenu(false);clearSavedState()">Clear current content</button>
-      <span class="session-menu-separator session-menu-mobile" aria-hidden="true"></span>
+      <button class="session-menu-layout" role="menuitem" onclick="toggleSessionMenu(false);setWorkspaceView('all')">Show all panes</button>
+<button class="session-menu-layout" role="menuitem" onclick="toggleSessionMenu(false);openWorkspaceSettings()">Change XSLT runtime</button>
+<span class="session-menu-separator session-menu-mobile" aria-hidden="true"></span>
       <button class="session-menu-mobile" role="menuitem" id="sessionMenuShare" onclick="toggleSessionMenu(false);openShareModal()">Share current XSLT</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);toggleTheme()">Toggle light / dark theme</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);openHelpModal()">Help &amp; shortcuts</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);openWorkspaceSettings()">Settings</button>
       <button class="session-menu-mobile" role="menuitem" onclick="toggleSessionMenu(false);openAboutDialog()">About XSLTDebugX</button>
+      <button class="session-menu-phone" role="menuitem" onclick="toggleSessionMenu(false);openExModal()">Examples</button>
     </div>
   </div>
 
-  <div class="h-spacer"></div>
-
-  <nav aria-label="Main actions">
-  <div class="workspace-view-switcher" id="workspaceViewSwitcher" aria-label="Workspace view">
-    <button type="button" data-workspace-view="edit" onclick="setWorkspaceView('edit')" aria-label="Focus editors" title="Editors"><i data-lucide="panels-top-left" width="13" height="13"></i></button>
-    <button type="button" data-workspace-view="all" onclick="setWorkspaceView('all')" aria-label="Show all panes" title="All panes"><i data-lucide="columns-3" width="13" height="13"></i></button>
-    <button type="button" data-workspace-view="output" onclick="setWorkspaceView('output')" aria-label="Focus output" title="Output"><i data-lucide="panel-right" width="13" height="13"></i></button>
+  <button type="button" id="saveNamedSessionBtn" class="ex-btn" onclick="saveCurrentAsCopy().catch(reportExplorerActionError)" title="Save as a named session">
+    <i data-lucide="save" width="14" height="14"></i>
+    Save as…
+  </button>
   </div>
 
-  <div class="header-nav-divider" aria-hidden="true"></div>
 
+  <nav aria-label="Main actions">
+  <div class="workspace-view-switcher control-group" id="workspaceViewSwitcher" aria-label="Workspace view">
+    <button type="button" data-workspace-view="edit" onclick="setWorkspaceView('edit')" aria-label="Focus editors" title="Editors"><i data-lucide="panels-top-left" width="13" height="13"></i><span>Editors</span></button>
+    <button type="button" data-workspace-view="all" onclick="setWorkspaceView('all')" aria-label="Show all panes" title="All panes"><i data-lucide="columns-3" width="13" height="13"></i><span>All</span></button>
+    <button type="button" data-workspace-view="output" onclick="setWorkspaceView('output')" aria-label="Focus output" title="Output"><i data-lucide="panel-right" width="13" height="13"></i><span>Output</span></button>
+  </div>
+
+  <div class="header-command-group header-document-actions" role="group" aria-label="Share and examples">
   <button class="ex-btn xf-session-share" id="shareBtn" onclick="openShareModal()">
     <i data-lucide="share2" width="14" height="14"></i>
     Share
   </button>
-
   <button class="ex-btn" id="exBtn" onclick="openExModal()">
     <i data-lucide="book-open" width="14" height="14"></i>
     Examples
   </button>
 
-  <div class="mode-switcher" id="modeSwitcher">
+  </div>
+
+  <div class="header-command-group header-execution-context" role="group" aria-label="Language and runtime">
+  <div class="mode-switcher control-group" id="modeSwitcher">
     <div class="mode-pill"></div>
     <button class="mode-btn mode-btn-xslt active" id="modeBtnXslt" onclick="if(modeManager.isXpath)toggleXPath()" aria-label="XSLT Transform mode" title="XSLT Transform mode">
       <i data-lucide="code-xml" width="12" height="12"></i>
@@ -375,27 +225,38 @@
       XPath
     </button>
   </div>
+  <div class="runtime-switcher control-group" id="runtimeProfileSwitcher" aria-label="XSLT runtime">
+    <button type="button" data-runtime-profile="cpi" class="active" aria-pressed="true" aria-label="SAP Integration Suite runtime" title="SAP Integration Suite · Cloud Integration simulation" onclick="setRuntimeProfile('cpi')">SAP IS</button>
+    <button type="button" data-runtime-profile="standard" aria-pressed="false" aria-label="Standard XSLT runtime" title="Standard XSLT runtime" onclick="setRuntimeProfile('standard')">Standard</button>
+  </div>
+  </div>
 
-  <div class="header-nav-divider" aria-hidden="true"></div>
-
-  <button class="header-icon-btn theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle light / dark theme" title="Toggle light / dark theme">
+  <div class="header-utilities" role="group" aria-label="Workspace utilities">
+<button class="header-icon-btn theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Toggle light / dark theme" title="Toggle light / dark theme">
     <i data-lucide="sun" width="15" height="15" class="theme-icon-sun"></i>
     <i data-lucide="moon" width="15" height="15" class="theme-icon-moon"></i>
   </button>
-
-  <button class="header-icon-btn help-btn" id="helpBtn" onclick="openHelpModal()" aria-label="Help — features & shortcuts" title="Help — features &amp; shortcuts (Ctrl+/)" aria-keyshortcuts="Control+Slash Meta+Slash">
+<button class="header-icon-btn help-btn" id="helpBtn" onclick="openHelpModal()" aria-label="Help — features & shortcuts" title="Help — features &amp; shortcuts (Ctrl+/)" aria-keyshortcuts="Control+Slash Meta+Slash">
     <i data-lucide="circle-help" width="15" height="15"></i>
   </button>
-
-  <button class="header-icon-btn" id="settingsBtn" onclick="openWorkspaceSettings()" aria-label="Settings" title="Settings (Ctrl+,)" aria-keyshortcuts="Control+Comma Meta+Comma">
+<button class="header-icon-btn" id="settingsBtn" onclick="openWorkspaceSettings()" aria-label="Settings" title="Settings (Ctrl+,)" aria-keyshortcuts="Control+Comma Meta+Comma">
     <i data-lucide="settings" width="15" height="15"></i>
   </button>
-
-  <button class="header-icon-btn" id="aboutBtn" onclick="openAboutDialog()" aria-label="About XSLTDebugX" title="About XSLTDebugX">
+<button class="header-icon-btn" id="aboutBtn" onclick="openAboutDialog()" aria-label="About XSLTDebugX" title="About XSLTDebugX">
     <i data-lucide="info" width="15" height="15"></i>
-  </button>
+  </button></div>
 
-  <button class="run-btn" id="runBtn" aria-label="Run XSLT transform" onclick="createRipple(event); runTransform()">
+
+
+
+
+
+
+
+
+
+  <button type="button" id="cancelTransformBtn" class="ex-btn" onclick="cancelTransform()" hidden>Cancel</button>
+  <button class="run-btn" id="runBtn" aria-label="Run XSLT transform" onclick="runTransform()">
     <i data-lucide="zap" width="14" height="14"></i>
     Run
     <span class="kbd">Ctrl+↵</span>
@@ -482,7 +343,9 @@
               autocomplete="off" spellcheck="false"></textarea>
           </div>
         </div>
-        <!-- ── XPath Hints Strip ── -->
+        <details id="xpathNamespaces" class="xpath-namespaces"><summary>Namespaces <span id="xpathNamespaceCount">0</span></summary><p>Bind prefixes for your XML. Use a prefix such as ns for a default namespace.</p><div id="xpathNamespaceRows"></div><button type="button" onclick="addXPathNamespace()">Add namespace</button><button type="button" onclick="detectXPathNamespaces()">Detect from XML</button><p id="xpathNamespaceError" class="namespace-error" hidden></p></details>
+<p class="xpath-share-note">XPath sharing is unavailable. Save a named query or export a workspace backup.</p>
+<!-- ── XPath Hints Strip ── -->
         <div class="xpath-hints-strip" id="xpathHintsStrip" style="display:none"></div>
       </div>
       <!-- ── XML Input Message bar (always visible) ── -->
@@ -499,15 +362,17 @@
           <span class="lang-badge">XML</span>
           <button class="pane-icon-btn" aria-label="Format XML" title="Format XML" onclick="fmtEditor('xml')"><i data-lucide="align-left" width="14" height="14"></i></button>
           <button class="pane-icon-btn" aria-label="Copy XML" title="Copy XML" onclick="copyPane('xml')"><i data-lucide="copy" width="14" height="14"></i></button>
-          <button class="pane-icon-btn" aria-label="Clear XML" title="Clear XML" onclick="clearPane('xml')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
           <div class="pane-divider"></div>
-          <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXml" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xml')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
-          <button class="pane-icon-btn" aria-label="Upload XML file" title="Upload XML file" onclick="triggerUpload('xml')"><i data-lucide="upload" width="14" height="14"></i></button>
+          <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXml" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xml')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+          <button class="pane-icon-btn" aria-label="Open XML file" title="Open XML file" onclick="triggerUpload('xml')"><i data-lucide="folder-open" width="14" height="14"></i></button>
           <button class="pane-icon-btn" aria-label="Download XML file" title="Download XML file" onclick="downloadPane('xml','input.xml')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear XML" title="Clear XML in the current mode (Undo available)" onclick="clearPane('xml')"><i data-lucide="eraser" width="14" height="14"></i></button>
           <div class="pane-divider"></div>
           <button class="collapse-btn" aria-label="Collapse panel" title="Collapse panel" onclick="toggleSideCol('left')"><i data-lucide="chevron-left" width="14" height="14"></i></button>
         </div>
-        <input type="file" class="file-input-hidden" id="uploadXml" accept=".xml,.xsl,.xslt,.txt" aria-label="Upload XML file" onchange="handleUpload(event,'xml')">
+        <input type="file" class="file-input-hidden" id="uploadXml" accept=".xml,.xsl,.xslt,.txt" aria-label="Open XML file" onchange="handleUpload(event,'xml')">
       </div>
 
       <div class="editor-wrap" id="xmlEdWrap">
@@ -516,7 +381,7 @@
 
       <!-- Headers Panel -->
       <div class="kv-panel" id="hdrPanel">
-        <div class="kv-header" role="button" tabindex="0" aria-controls="hdrBody" aria-expanded="true" onclick="toggleKVPanel('hdrPanel')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleKVPanel('hdrPanel')}">
+        <div class="kv-header" role="button" tabindex="0" aria-controls="hdrBody" aria-expanded="true" onclick="toggleKVPanel('hdrPanel')" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleKVPanel('hdrPanel')}">
           <span class="kv-icon"><i data-lucide="hash" width="12" height="12"></i></span>
           <span class="kv-title">Headers</span>
           <span class="kv-count" id="hdrCount">0</span>
@@ -532,7 +397,7 @@
 
       <!-- Properties Panel -->
       <div class="kv-panel" id="propPanel">
-        <div class="kv-header" role="button" tabindex="0" aria-controls="propBody" aria-expanded="true" onclick="toggleKVPanel('propPanel')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleKVPanel('propPanel')}">
+        <div class="kv-header" role="button" tabindex="0" aria-controls="propBody" aria-expanded="true" onclick="toggleKVPanel('propPanel')" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleKVPanel('propPanel')}">
           <span class="kv-icon"><i data-lucide="at-sign" width="12" height="12"></i></span>
           <span class="kv-title">Properties</span>
           <span class="kv-count" id="propCount">0</span>
@@ -560,13 +425,15 @@
         <span class="lang-badge">XSLT</span>
         <button class="pane-icon-btn" aria-label="Format XSLT" title="Format XSLT" onclick="fmtEditor('xslt')"><i data-lucide="align-left" width="14" height="14"></i></button>
         <button class="pane-icon-btn" aria-label="Copy XSLT" title="Copy XSLT" onclick="copyPane('xslt')"><i data-lucide="copy" width="14" height="14"></i></button>
-        <button class="pane-icon-btn" aria-label="Clear XSLT" title="Clear XSLT" onclick="clearPane('xslt')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
         <div class="pane-divider"></div>
-        <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXslt" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xslt')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
-        <button class="pane-icon-btn" aria-label="Upload XSLT file" title="Upload XSLT file" onclick="triggerUpload('xslt')"><i data-lucide="upload" width="14" height="14"></i></button>
+        <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleXslt" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('xslt')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+        <button class="pane-icon-btn" aria-label="Open XSLT file" title="Open XSLT file" onclick="triggerUpload('xslt')"><i data-lucide="folder-open" width="14" height="14"></i></button>
         <button class="pane-icon-btn" aria-label="Download XSLT file" title="Download XSLT file" onclick="downloadPane('xslt','stylesheet.xslt')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear XSLT" title="Clear XSLT" onclick="clearPane('xslt')"><i data-lucide="eraser" width="14" height="14"></i></button>
       </div>
-      <input type="file" class="file-input-hidden" id="uploadXslt" accept=".xsl,.xslt,.xml,.txt" aria-label="Upload XSLT file" onchange="handleUpload(event,'xslt')">
+      <input type="file" class="file-input-hidden" id="uploadXslt" accept=".xsl,.xslt,.xml,.txt" aria-label="Open XSLT file" onchange="handleUpload(event,'xslt')">
     </div>
     <div class="editor-wrap" id="xsltEdWrap" style="flex:1;min-height:0;">
       <div id="xsltEd"></div>
@@ -575,7 +442,7 @@
     <!-- Console — default position: below XSLT editor. Moved below workspace in XPath mode. -->
     <div class="console-panel" id="consolePanel">
       <div class="console-resize-handle" onpointerdown="startConsoleResize(event)" title="Drag to resize console"></div>
-      <div class="console-bar" role="button" tabindex="0" aria-label="Toggle console" onclick="handleConsoleBarClick(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleConsoleBarClick(event)}">
+      <div class="console-bar" role="button" tabindex="0" aria-label="Toggle console" onclick="handleConsoleBarClick(event)" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();handleConsoleBarClick(event)}">
         <span class="kv-icon"><i data-lucide="terminal" width="12" height="12"></i></span>
         <span class="console-title">Console</span>
         <span class="console-err-badge" id="consoleErrBadge">0</span>
@@ -601,7 +468,7 @@
   <div class="pane-splitter" id="paneSplitterSecondary" role="separator" aria-orientation="vertical" aria-label="Resize XSLT and output panes" tabindex="0" title="Drag to resize · double-click to reset"></div>
 
   <!-- RIGHT: XPath bar + Results + Output -->
-  <div class="col col-side collapsed" id="colRight">
+  <div class="col col-side" id="colRight">
     <!-- Collapsed tab -->
     <div class="col-tab" role="button" tabindex="0" aria-label="Expand output panel" onclick="toggleSideCol('right')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSideCol('right')}">
       <div class="col-tab-dot ind-out"></div>
@@ -651,19 +518,22 @@
           <div class="pane-actions" onclick="event.stopPropagation()">
             <span class="lang-badge" id="outLangBadge">XML</span>
             <button class="pane-icon-btn" aria-label="Copy output" title="Copy output" onclick="copyPane('out')"><i data-lucide="copy" width="14" height="14"></i></button>
-            <button class="pane-icon-btn" aria-label="Clear output" title="Clear output" onclick="clearPane('out')"><i data-lucide="eraser" width="14" height="14"></i></button>
+
             <div class="pane-divider"></div>
-            <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleOut" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('out')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
+            <button class="pane-icon-btn wrap-toggle-btn" id="wrapToggleOut" aria-pressed="false" aria-label="Toggle word wrap" title="Toggle word wrap" onclick="toggleWordWrap('out')"><i data-lucide="wrap-text" width="14" height="14"></i></button>
             <button class="pane-icon-btn" id="outDownloadBtn" aria-label="Download output as XML" title="Download output as XML" onclick="downloadPane('out','output.xml')"><i data-lucide="download" width="14" height="14"></i></button>
+          <div class="pane-divider"></div>
+          <button class="pane-icon-btn" aria-label="Clear output" title="Clear output" onclick="clearPane('out')"><i data-lucide="eraser" width="14" height="14"></i></button>
             <div class="pane-divider"></div>
             <button class="collapse-btn" aria-label="Collapse panel" title="Collapse panel" onclick="toggleSideCol('right')"><i data-lucide="chevron-right" width="14" height="14"></i></button>
           </div>
         </div>
+        <div id="outputRunStatus" class="output-run-status" hidden></div>
         <div class="editor-wrap" id="outEdWrap">
           <div id="outEd"></div>
           <!-- Empty-state hint shown over the Output editor when it has no content.
                Hidden via CSS when #outEdWrap.has-content is set by transform.js. -->
-          <div class="empty-output-hint" aria-hidden="true">
+<div class="empty-output-hint" aria-hidden="true">
             <div class="empty-output-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 5v14M19 12l-7 7-7-7"/>
@@ -676,7 +546,7 @@
 
         <!-- Output Headers Panel -->
         <div class="kv-panel" id="outHdrPanel">
-          <div class="kv-header" role="button" tabindex="0" aria-controls="outHdrBody" aria-expanded="true" onclick="toggleKVPanel('outHdrPanel')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleKVPanel('outHdrPanel')}">
+          <div class="kv-header" role="button" tabindex="0" aria-controls="outHdrBody" aria-expanded="true" onclick="toggleKVPanel('outHdrPanel')" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleKVPanel('outHdrPanel')}">
             <span class="kv-icon"><i data-lucide="hash" width="12" height="12"></i></span>
             <span class="kv-title">Headers</span>
             <span class="kv-count" id="outHdrCount">0</span>
@@ -691,7 +561,7 @@
 
         <!-- Output Properties Panel -->
         <div class="kv-panel" id="outPropPanel">
-          <div class="kv-header" role="button" tabindex="0" aria-controls="outPropBody" aria-expanded="true" onclick="toggleKVPanel('outPropPanel')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleKVPanel('outPropPanel')}">
+          <div class="kv-header" role="button" tabindex="0" aria-controls="outPropBody" aria-expanded="true" onclick="toggleKVPanel('outPropPanel')" onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleKVPanel('outPropPanel')}">
             <span class="kv-icon"><i data-lucide="at-sign" width="12" height="12"></i></span>
             <span class="kv-title">Properties</span>
             <span class="kv-count" id="outPropCount">0</span>
@@ -715,16 +585,18 @@
   <div class="share-modal">
     <div class="share-modal-header">
       <i data-lucide="share2" width="16" height="16"></i>
-      <span class="share-modal-title" id="shareModalTitle">Share Session</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="shareModalTitle">Share Session</span><small class="dialog-subtitle">Share this XSLT mapping or export a case file.</small></div>
       <button class="ex-modal-close" onclick="closeShareModal()" aria-label="Close" title="Close"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
 
     <div class="share-modal-body">
+      <label class="dialog-field-label" for="shareUrlInput">Share link</label>
       <div class="share-url-row">
         <input class="share-url-input" id="shareUrlInput" readonly aria-label="Share URL" onclick="this.select()">
         <button class="share-copy-btn" id="shareCopyBtn" onclick="_copyShareUrl(document.getElementById('shareUrlInput').value, false)">Copy URL</button>
       </div>
-      <div class="share-hint">Your XML, XSLT, headers, properties, and runtime profile are embedded directly in this URL. Anyone with the link can read them, and the URL may remain in browser history, chat systems, logs, or screenshots. The recipient chooses whether to open temporarily or save a copy.</div>
+      <button type="button" class="settings-action share-file-action" onclick="exportCurrentCase()">Export this case as a file</button>
+<div class="share-hint">Your XML, XSLT, headers, properties, and runtime profile are embedded directly in this URL. Anyone with the link can read them, and the URL may remain in browser history, chat systems, logs, or screenshots. The recipient chooses whether to open temporarily or save a copy.</div>
       <div class="incoming-share-error" id="shareLengthWarning" role="status" hidden></div>
     </div>
   </div>
@@ -817,35 +689,50 @@
   <div class="share-modal settings-modal">
     <div class="share-modal-header">
       <i data-lucide="settings" width="16" height="16"></i>
-      <span class="share-modal-title" id="workspaceSettingsTitle">Settings</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="workspaceSettingsTitle">Settings</span><small class="dialog-subtitle">Editor preferences, execution, and your local workspace.</small></div>
       <button class="ex-modal-close" onclick="closeWorkspaceSettings()" aria-label="Close settings"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
     <div class="share-modal-body settings-body">
+      <section class="settings-section" aria-labelledby="settingsAppearanceTitle">
+      <h3 class="settings-section-title" id="settingsAppearanceTitle">Appearance and layout</h3>
       <label class="settings-row"><span><strong>Theme</strong><small>Applied immediately and remembered locally.</small></span>
         <select id="settingsTheme" onchange="setWorkspaceTheme(this.value)"><option value="dark">Dark</option><option value="light">Light</option></select>
       </label>
-      <label class="settings-row"><span><strong>XSLT runtime</strong><small>Cloud Integration enables headers/properties; Standard keeps a plain XSLT workflow.</small></span>
-        <select id="settingsRuntimeProfile" onchange="setRuntimeProfile(this.value)"><option value="cpi">Cloud Integration</option><option value="standard">Standard XSLT</option></select>
-      </label>
+      <label class="settings-row"><span><strong>Editor text size</strong><small>Applies to Input, Transform, and Output.</small></span><select id="settingsEditorFontSize" onchange="setEditorFontSize(this.value)"><option value="12">12 px</option><option value="13" selected>13 px</option><option value="14">14 px</option><option value="16">16 px</option><option value="18">18 px</option></select></label>
       <label class="settings-row"><span><strong>Open Explorer on startup</strong><small>Keep saved sessions visible on wider screens.</small></span>
         <input id="settingsExplorerOpen" type="checkbox" onchange="setExplorerStartupPreference(this.checked)">
       </label>
       <div class="settings-row"><span><strong>Pane layout</strong><small>Restore the default Input, Transform, and Output widths.</small></span>
         <button type="button" class="settings-action" onclick="resetAllPaneLayouts()">Reset layout</button>
       </div>
+      </section>
+      <section class="settings-section" aria-labelledby="settingsExecutionTitle">
+      <h3 class="settings-section-title" id="settingsExecutionTitle">XSLT execution</h3>
+      <label class="settings-row"><span><strong>Execution time limit</strong><small>Stops long XSLT runs. Cancel is always available.</small></span><select id="settingsExecutionLimit" onchange="setExecutionTimeLimit(this.value)"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select></label>
+      <label class="settings-row"><span><strong>XSLT runtime</strong><small>SAP IS enables Cloud Integration headers/properties; Standard uses plain XSLT.</small></span>
+        <select id="settingsRuntimeProfile" onchange="setRuntimeProfile(this.value)"><option value="cpi">SAP IS · Cloud Integration</option><option value="standard">Standard XSLT</option></select>
+      </label>
+      </section>
+      <section class="settings-section" aria-labelledby="settingsStorageTitle">
+      <h3 class="settings-section-title" id="settingsStorageTitle">Workspace and transfers</h3>
       <div class="settings-row"><span><strong>Local workspace storage</strong><small id="settingsStorageStatus">Checking…</small></span>
         <small>Saved automatically on this device</small>
       </div>
-      <div class="settings-row"><span><strong>Workspace backup</strong><small>Export or merge a validated ZIP as new copies.</small></span>
+      <div class="settings-row"><span><strong>Workspace data · backup and import</strong><small>Export or merge a validated ZIP as new copies.</small></span>
         <span class="settings-inline-actions"><button type="button" class="settings-action" onclick="downloadWorkspaceBackup()">Backup</button><button type="button" class="settings-action" onclick="document.getElementById('backupImportInput').click()">Import</button></span>
         <input type="file" class="file-input-hidden" id="backupImportInput" accept=".zip,application/zip" aria-label="Import workspace backup" onchange="prepareWorkspaceBackupImport(this.files[0])">
       </div>
-      <div class="settings-row"><span><strong>Trash</strong><small id="settingsTrashStatus">Checking…</small></span>
+      <div class="settings-row"><span><strong>Single case file</strong><small>Export the current mapping or query. Import creates a new saved session.</small></span><span class="settings-inline-actions"><button type="button" class="settings-action" onclick="exportCurrentCase()">Export case</button><button type="button" class="settings-action" onclick="document.getElementById('caseImportInput').click()">Import case</button></span><input type="file" id="caseImportInput" class="file-input-hidden" accept=".json,application/json" onchange="importCurrentCase(this.files[0])"></div>
+      </section>
+      <section class="settings-section settings-section-danger" aria-labelledby="settingsDataTitle">
+      <h3 class="settings-section-title" id="settingsDataTitle">Data management</h3>
+<div class="settings-row"><span><strong>Trash</strong><small id="settingsTrashStatus">Checking…</small></span>
         <button type="button" class="settings-action danger" onclick="emptyWorkspaceTrash()">Empty Trash</button>
       </div>
       <div class="settings-row settings-danger-row"><span><strong>Delete local workspace data</strong><small>Removes sessions, drafts, folders, Trash, and workspace settings from this browser.</small></span>
         <button type="button" class="settings-action danger" onclick="deleteAllWorkspaceData()">Delete data</button>
       </div>
+      </section>
       <div class="incoming-share-error" id="workspaceSettingsError" role="alert" hidden></div>
     </div>
   </div>
@@ -879,12 +766,12 @@
   <div class="share-modal settings-modal">
     <div class="share-modal-header">
       <i data-lucide="info" width="16" height="16"></i>
-      <span class="share-modal-title" id="aboutTitle">About XSLTDebugX</span>
+      <div class="dialog-heading"><span class="share-modal-title" id="aboutTitle">About XSLTDebugX</span><small class="dialog-subtitle">A local XSLT and XPath workspace.</small></div>
       <button class="ex-modal-close" onclick="closeAboutDialog()" aria-label="Close About"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
     <div class="share-modal-body about-body">
       <div class="about-meta">
-        <div class="about-version"><strong>XSLTDebugX 1.0.0</strong> &nbsp;<span class="about-build" id="aboutBuildInfo">Local dev</span></div>
+        <div class="about-version"><strong>XSLTDebugX</strong> &nbsp;<span class="about-build" id="aboutBuildInfo">Local dev</span></div>
         <div class="about-author">
           Built by
           <a href="https://www.linkedin.com/in/sunilph/" target="_blank" rel="noopener" class="about-author-link">
@@ -893,10 +780,12 @@
           </a>
         </div>
       </div>
-      <p>A browser-based XSLT 3.0 and XPath 3.1 debugger with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
-      <p><strong>Privacy and network:</strong> XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p>
+      <p>A local-first XSLT 3.0 and XPath 3.1 workspace with optional SAP Cloud Integration simulation. Licensed under <strong>AGPL-3.0-or-later</strong>.</p>
+      <section class="about-section"><h3 class="about-section-title">Runtime and workspace</h3><p><strong>Engine:</strong> Saxon-JS 2. XSLT runs in a cancellable browser worker; XPath supports editable namespace bindings. Your named mappings and queries are saved in this browser profile. Use a workspace backup or case file to transfer them.</p></section>
+      <section class="about-section"><h3 class="about-section-title">Privacy and network</h3><p>XML, XSLT, headers, properties, sessions, and backups stay in your browser unless you explicitly create and send a share URL. The page still requests CDN-hosted editor/UI assets and anonymous GoatCounter page analytics; source content is not attached to those analytics requests.</p></section>
       <p class="about-trademark">SAP® is a trademark of SAP SE; this project is not affiliated with or endorsed by SAP SE.</p>
       <div class="about-links">
+        <a href="guide.html" target="_blank" rel="noopener">Usage guide</a>
         <a href="https://github.com/linusdevx/XSLTDebugX" target="_blank" rel="noopener">Source on GitHub</a>
         <a href="https://github.com/linusdevx/XSLTDebugX/issues/new" target="_blank" rel="noopener" aria-label="Report an issue or share feedback on GitHub">Report issue / feedback</a>
         <a href="THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-party notices</a>
@@ -935,17 +824,18 @@
     <div class="stat-dot ok" id="statDot"></div>
     <span id="statTxt">Ready</span>
   </div>
-  <div class="stat">Saxon-JS 2.x · XSLT 3.0 Engine</div>
-  <div class="stat stat-cursor" id="statCursor" title="Cursor position · document size"></div>
-  <div class="stat-mode" id="statMode" title="Current editor mode">
-    <span class="mode-pill mode-xslt" id="modePill">XSLT</span>
-  </div>
-  <div class="stat" id="runtimeProfileStatus" title="Current XSLT runtime profile">Cloud Integration</div>
-  <div class="stat-spacer"></div>
   <div id="savedIndicator" class="saved-indicator" title="Local save state" aria-live="polite">
     <svg width="7" height="7" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="3.5"/></svg><span id="savedIndicatorText">Saved locally</span>
     <button type="button" id="saveIndicatorAction" hidden onclick="handleSaveIndicatorAction(event)">Retry</button>
   </div>
+  <div class="stat" id="engineStatus">Saxon-JS 2.x · XSLT 3.0 Engine</div>
+  <div class="stat stat-cursor" id="statCursor" title="Cursor position · document size"></div>
+  <div class="stat-mode" id="statMode" title="Current editor mode">
+    <span class="mode-pill mode-xslt" id="modePill">XSLT</span>
+  </div>
+  <div class="stat" id="runtimeProfileStatus" title="SAP Integration Suite · Cloud Integration simulation">SAP IS</div>
+  <div class="stat-spacer"></div>
+
   <div class="stat stat-github-link">
     <a href="https://www.linkedin.com/in/sunilph/" target="_blank" rel="noopener" class="stat-link" aria-label="Sunil Pharswan on LinkedIn" title="Sunil Pharswan on LinkedIn">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/></svg>
@@ -954,7 +844,7 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
     </a>
   </div>
-  <button type="button" class="stat stat-version-btn" onclick="openAboutDialog()" title="About XSLTDebugX">v1.0.0 · <span id="buildInfo" data-placeholder="true">Local dev</span></button>
+  <button type="button" class="stat stat-build-btn" onclick="openAboutDialog()" aria-label="Build details" title="Build date and revision · About XSLTDebugX"><span id="buildInfo" data-placeholder="true">__BUILD_INFO__</span></button>
   <div class="stat tm-notice" title="SAP® and SAP Integration Suite are registered trademarks of SAP SE. This tool is not affiliated with or endorsed by SAP SE.">Not affiliated with SAP SE</div>
 </footer>
 
@@ -963,20 +853,21 @@
   <div class="help-modal">
     <div class="help-modal-header">
       <i data-lucide="circle-help" width="16" height="16"></i>
-      <span class="help-modal-title" id="helpModalTitle">Help</span>
-      <div class="help-tabs">
-        <button class="help-tab active" data-tab="features" onclick="switchHelpTab('features')">Features</button>
-        <button class="help-tab" data-tab="shortcuts" onclick="switchHelpTab('shortcuts')">Shortcuts</button>
-      </div>
+      <div class="dialog-heading"><span class="help-modal-title" id="helpModalTitle">Help</span><small class="dialog-subtitle">Workflows and keyboard shortcuts.</small></div>
       <button class="ex-modal-close" onclick="closeHelpModal()" aria-label="Close" title="Close"><i data-lucide="x" width="18" height="18"></i></button>
     </div>
 
     <!-- Features Tab -->
+    <nav class="help-tabs" aria-label="Help sections">
+      <button class="help-tab active" data-tab="features" aria-pressed="true" onclick="switchHelpTab('features')">Features</button>
+      <button class="help-tab" data-tab="shortcuts" aria-pressed="false" onclick="switchHelpTab('shortcuts')">Shortcuts</button>
+    </nav>
     <div class="help-tab-content active" id="helpTabFeatures">
+      <div class="help-section"><a href="guide.html" target="_blank" rel="noopener" class="help-guide-link">Open the usage guide</a> for workflows, examples and Cloud Integration simulation limits.</div>
       <div class="help-section">
         <div class="help-section-title">Two Modes</div>
         <div class="help-row"><span class="help-badge mode-xslt-badge">XSLT</span><span>Transform XML with a full XSLT 3.0 stylesheet — edit XML + XSLT side by side, run, inspect output</span></div>
-        <div class="help-row"><span class="help-badge mode-xpath-badge">XPath</span><span>Evaluate XPath 3.0 expressions against your XML — results highlighted in the editor with match count</span></div>
+        <div class="help-row"><span class="help-badge mode-xpath-badge">XPath</span><span>Evaluate XPath 3.1 expressions against your XML — results highlighted in the editor with match count</span></div>
       </div>
 
       <div class="help-section">
@@ -985,7 +876,7 @@
         <div class="help-row"><span class="help-key">Theme Toggle</span><span>Switch between light and dark themes — toggles colors for better visibility in different lighting conditions</span></div>
         <div class="help-row"><span class="help-key">Upload Files</span><span>Load XML or XSLT from your computer — click the upload icon in the pane toolbar or drag & drop directly onto a pane</span></div>
         <div class="help-row"><span class="help-key">Download Panes</span><span>Export XML, XSLT, or Output to a file — click the download icon in each pane toolbar (auto-detects output type: XML/JSON/TXT)</span></div>
-        <div class="help-row"><span class="help-key">Collapse Panels</span><span>Hide side panels to focus on one editor — click the collapse icon (◀/▶) in any pane bar, or use the view switcher in the top toolbar to jump to Editors, All panes, or Output</span></div>
+        <div class="help-row"><span class="help-key">Pane layouts</span><span>Use Editors, All, or Output in the top toolbar. Manual dragging or collapsing creates a custom layout; selecting a preset restores its default sizes and panes.</span></div>
       </div>
 
       <div class="help-section">
@@ -1001,7 +892,7 @@
               <li><strong>Minify</strong> — Collapse to single line</li>
               <li><strong>Comment / Uncomment</strong> — Toggle line comments</li>
               <li><strong>Copy XPath</strong> — Generate exact or general XPath (learn XPath!)</li>
-              <li><strong>Snippets</strong> — Insert 18 XSLT templates (XSLT pane only) — xsl:for-each, xsl:choose, xsl:if, xsl:variable, xsl:template, xsl:try/catch, all cpi: calls, CPI skeleton and more</li>
+              <li><strong>Snippets</strong> — Insert 18 XSLT templates (XSLT pane only) — xsl:for-each, xsl:choose, xsl:if, xsl:variable, xsl:template, xsl:try/catch, cpi:setHeader / cpi:setProperty, CPI skeleton and more</li>
             </ul>
           </span>
         </div>
@@ -1011,7 +902,7 @@
 
       <div class="help-section">
         <div class="help-section-title">Examples Library</div>
-        <div class="help-row"><span class="help-key">61 examples</span><span>Built-in examples across 6 categories — Data Transformation, Aggregation &amp; Splitting, Format Conversion, XSLT 3.0 Advanced, SAP CPI Patterns, XPath Explorer</span></div>
+        <div class="help-row"><span class="help-key" id="helpExampleCount">Examples</span><span>Built-in examples across 6 categories — Data Transformation, Aggregation &amp; Splitting, Format Conversion, XSLT 3.0 Advanced, SAP CPI Patterns, XPath Explorer</span></div>
         <div class="help-row"><span class="help-key">Search</span><span>Filter examples by name or description — type in the search box inside the modal</span></div>
         <div class="help-row"><span class="help-key">Instant run</span><span>Selecting an example loads it and runs it immediately — results appear in the output pane without an extra click</span></div>
         <div class="help-row"><span class="help-key">Hints strip</span><span>Clickable XPath chips appear below the expression bar when an XPath example is loaded — click any chip to run it</span></div>
@@ -1027,7 +918,7 @@
 
       <div class="help-section">
         <div class="help-section-title">Console</div>
-        <div class="help-row"><span class="help-key">Filter dots</span><span>Four colored dots — neutral (ALL), blue (INFO), amber (WARN), red (ERROR) — click to filter by type</span></div>
+        <div class="help-row"><span class="help-key">Type filters</span><span>Show all messages, information and successful outcomes, warnings, or errors using the console filter buttons</span></div>
         <div class="help-row"><span class="help-key">Search</span><span>Live text filter across all visible log entries</span></div>
         <div class="help-row"><span class="help-key">Copy / Clear</span><span>Copy all visible entries as plain text · Clear resets log, filter, and search</span></div>
       </div>
@@ -1036,17 +927,21 @@
         <div class="help-section-title">Cloud Integration Simulation</div>
         <div class="help-row"><span class="help-key">Headers</span><span>Add CPI headers in the left panel — injected as <code>xsl:param</code> values</span></div>
         <div class="help-row"><span class="help-key">Properties</span><span>Add CPI properties — same injection mechanism as headers</span></div>
-        <div class="help-row"><span class="help-key">Field Validation</span><span>Header and Property names turn red if invalid — name must start with a letter or underscore, then use letters, digits, hyphens, dots, or underscores. Hover over the red field for details. Invalid names are skipped during transform.</span></div>
+        <div class="help-row"><span class="help-key">Field Validation</span><span>Names used as xsl:param must start with a letter or underscore, then use letters, digits, hyphens, dots, or underscores. Invalid names show a warning and are skipped from parameter injection; they still pass through to output headers/properties.</span></div>
         <div class="help-row"><span class="help-key">cpi:set</span><span>setHeader, setProperty fully simulated with dynamic values · reads via <code>&lt;xsl:param&gt;</code> (matches CPI runtime)</span></div>
-        <div class="help-row"><span class="help-key">xsl:message</span><span>Logged to console in amber · <code>terminate="yes"</code> shown as warning not error</span></div>
+        <div class="help-row"><span class="help-key">xsl:message</span><span>Logged to console in amber · <code>terminate="yes"</code> stops execution with a warning and preserves the previous successful output</span></div>
       </div>
 
       <div class="help-section">
         <div class="help-section-title">Session & Share</div>
+        <div class="help-row"><span class="help-key">Run and Cancel</span><span>XSLT runs in a local browser worker. Cancel stops execution; a configurable time limit stops runaway transformations.</span></div>
+        <div class="help-row"><span class="help-key">Result freshness</span><span>Output shows completion and elapsed time, and warns when inputs change or a later run fails.</span></div>
+        <div class="help-row"><span class="help-key">XPath namespaces</span><span>Expand Namespaces in XPath mode to detect or edit prefix/URI bindings; named queries remember them.</span></div>
+        <div class="help-row"><span class="help-key">Case files</span><span>Settings exports the current mapping or query as JSON. Import creates a new saved session.</span></div>
         <div class="help-row"><span class="help-key">Auto-save</span><span>Quick Playground and named sessions save locally 800ms after you stop typing</span></div>
         <div class="help-row"><span class="help-key">Explorer</span><span>Use "+ XSLT", "+ XPath", or folder buttons in the Explorer header to create items · click "···" on any row for rename, duplicate, move, or trash actions</span></div>
-        <div class="help-row"><span class="help-key">Runtime</span><span>Cloud Integration enables header/property simulation; Standard XSLT runs without CPI injection — change in Settings (Ctrl+,)</span></div>
-        <div class="help-row"><span class="help-key">Clear content</span><span>Mode-aware reset — in Session menu (top bar); named records remain saved</span></div>
+        <div class="help-row"><span class="help-key">Runtime</span><span>SAP IS selects Cloud Integration header/property simulation; Standard XSLT runs without CPI injection — change in the toolbar or Settings (Ctrl+,)</span></div>
+        <div class="help-row"><span class="help-key">Clear content</span><span>Mode-aware reset in the Session menu; use the Undo toast to recover the previous content</span></div>
         <div class="help-row"><span class="help-key">Share</span><span>Recipient chooses temporary open or a separately saved copy; existing work is not overwritten</span></div>
       </div>
     </div>
@@ -1086,27 +981,28 @@
 </div>
 
 <!-- JS modules — load order matters: storage/state → domain logic → UI → editor init -->
-<script src="js/workspace-store.js"></script>
-<script src="js/state.js"></script>
-<script src="js/mode-manager.js"></script>
-<script src="js/runtime-profile.js"></script>
-<script src="js/session-controller.js"></script>
-<script src="js/validate.js"></script>
-<script src="js/panes.js"></script>
-<script src="js/transform.js"></script>
-<script src="js/examples-data.js"></script>
-<script src="js/modal.js"></script>
-<script src="js/files.js"></script>
-<script src="js/ui.js"></script>
+<script defer src="js/workspace-store.js"></script>
+<script defer src="js/state.js"></script>
+<script defer src="js/mode-manager.js"></script>
+<script defer src="js/runtime-profile.js"></script>
+<script defer src="js/session-controller.js"></script>
+<script defer src="js/validate.js"></script>
+<script defer src="js/panes.js"></script>
+<script defer src="js/transform-core.js"></script>
+<script defer src="js/transform.js"></script>
+<script defer src="js/examples-data.js"></script>
+<script defer src="js/modal.js"></script>
+<script defer src="js/files.js"></script>
+<script defer src="js/ui.js"></script>
 <script data-goatcounter="https://xsltdebugx.goatcounter.com/count"
         async src="https://gc.zgo.at/count.js"></script>
-<script src="js/share.js"></script>
-<script src="js/explorer.js"></script>
-<script src="js/pane-layout.js"></script>
-<script src="js/backup.js"></script>
-<script src="js/xpath.js"></script>
-<script src="js/themes.js"></script>
-<script src="js/editor.js"></script>
+<script defer src="js/share.js"></script>
+<script defer src="js/explorer.js"></script>
+<script defer src="js/pane-layout.js"></script>
+<script defer src="js/backup.js"></script>
+<script defer src="js/xpath.js"></script>
+<script defer src="js/themes.js"></script>
+<script defer src="js/editor.js"></script>
 
 </body>
 </html>

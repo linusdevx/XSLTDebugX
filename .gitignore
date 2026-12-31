@@ -39,3 +39,5 @@ internal-docs/
 
 # Upgrade-review screenshots (local evidence only)
 docs/upgrade-review/screenshots/
+# Generated browser worker
+lib/execution-worker.js

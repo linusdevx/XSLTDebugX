@@ -428,13 +428,13 @@
         ? record.parentFolderId
         : changes.parentFolderId == null ? null : requireString(changes.parentFolderId, 'Parent folder ID');
       if (parentFolderId === record.id) throw new WorkspaceStoreError('VALIDATION', 'A folder cannot contain itself.');
+      let depth = 1;
       if (parentFolderId) {
         let parent = await requestToPromise(store.get(parentFolderId));
         if (!parent || parent.workspaceId !== record.workspaceId) {
           throw new WorkspaceStoreError('VALIDATION', 'Parent folder is not in this workspace.');
         }
         const seen = new Set();
-        let depth = 1;
         while (parent) {
           if (parent.id === record.id) throw new WorkspaceStoreError('VALIDATION', 'Folder nesting would create a cycle.');
           if (seen.has(parent.id)) throw new WorkspaceStoreError('VALIDATION', 'Existing folder hierarchy contains a cycle.');
@@ -442,6 +442,25 @@
           depth += 1;
           if (depth > MAX_FOLDER_DEPTH) throw new WorkspaceStoreError('VALIDATION', `Folders may be nested at most ${MAX_FOLDER_DEPTH} levels.`);
           parent = parent.parentFolderId ? await requestToPromise(store.get(parent.parentFolderId)) : null;
+        }
+      }
+      if (parentFolderId !== record.parentFolderId) {
+        const folders = await requestToPromise(store.index('byWorkspace').getAll(record.workspaceId));
+        const children = new Map();
+        for (const folder of folders) {
+          if (!children.has(folder.parentFolderId)) children.set(folder.parentFolderId, []);
+          children.get(folder.parentFolderId).push(folder.id);
+        }
+        const pending = [[record.id, 1]];
+        const seen = new Set();
+        while (pending.length) {
+          const [folderId, subtreeDepth] = pending.pop();
+          if (seen.has(folderId)) throw new WorkspaceStoreError('VALIDATION', 'Existing folder hierarchy contains a cycle.');
+          seen.add(folderId);
+          if (depth + subtreeDepth - 1 > MAX_FOLDER_DEPTH) {
+            throw new WorkspaceStoreError('VALIDATION', `Folders may be nested at most ${MAX_FOLDER_DEPTH} levels.`);
+          }
+          for (const childId of children.get(folderId) || []) pending.push([childId, subtreeDepth + 1]);
         }
       }
       const next = {

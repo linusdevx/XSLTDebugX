@@ -1,8 +1,9 @@
 // XPath evaluator + XML editor highlighting.
-// Evaluates XPath 3.0 against the XML pane via Saxon-JS.
+// Evaluates XPath 3.1 against the XML pane via Saxon-JS.
 // Matched nodes get amber decorations; results show in the right-column panel.
 
 let xpathDecorations = null;
+let renderedXPathItems = [];
 
 // XPath syntax-highlight overlay tokenization.
 // Strings first to prevent keywords inside them matching.
@@ -365,11 +366,9 @@ function _xpathSerializeItem(item) {
       // Document node (nodeType 9) — unwrap to its document element.
       const target = item.nodeType === 9 ? item.documentElement : item;
 
-      const raw   = new XMLSerializer().serializeToString(target);
-      // Strip namespace declarations injected by XMLSerializer; word boundary
-      // prevents clipping attribute values that contain "xmlns".
-      const clean = raw.replace(/\s+xmlns(?::\w+)?="[^"]*"/g, '');
-      const text  = clean.trim().startsWith('<') ? prettyXML(clean) : clean;
+      // Namespace declarations and text whitespace are part of the result.
+      // Keep the serializer's valid XML intact for display and copying.
+      const text = new XMLSerializer().serializeToString(target);
       return { text, type: item.nodeType === 3 ? 'text' : 'node' };
     } catch(e) {
       return { text: String(item), type: 'node' };
@@ -392,12 +391,55 @@ function _xpathNormalise(result) {
   return [result];
 }
 
+// Saxon-JS copies namespace bindings into an ordinary object. Give the valid
+// __proto__ prefix an internal alias, without changing the user's expression.
+function prepareXPathForSaxon(expression, namespaces) {
+  if (!Object.hasOwn(namespaces, '__proto__')) return { expression, namespaces };
+  let alias = 'xdProto';
+  while (Object.hasOwn(namespaces, alias) || expression.includes(alias + ':')) alias += '_';
+  const safeNamespaces = Object.create(null);
+  for (const [prefix, uri] of Object.entries(namespaces)) {
+    if (prefix !== '__proto__') safeNamespaces[prefix] = uri;
+  }
+  safeNamespaces[alias] = namespaces.__proto__;
+  const names = /[\p{L}\p{Nl}_\u200C\u200D][\p{L}\p{N}\p{M}_.\-\u00B7\u200C\u200D\u203F\u2040]*/uy;
+  let rewritten = '', quote = '', comments = 0;
+  for (let i = 0; i < expression.length;) {
+    const char = expression[i], pair = expression.slice(i, i + 2);
+    if (quote) {
+      rewritten += char; i++;
+      if (char === quote) {
+        if (expression[i] === quote) rewritten += expression[i++];
+        else quote = '';
+      }
+      continue;
+    }
+    if (pair === '(:') { comments++; rewritten += pair; i += 2; continue; }
+    if (comments) {
+      if (pair === ':)') { comments--; rewritten += pair; i += 2; }
+      else rewritten += expression[i++];
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; rewritten += char; i++; continue; }
+    if (pair === 'Q{') {
+      const end = expression.indexOf('}', i + 2);
+      if (end === -1) { rewritten += expression.slice(i); break; }
+      rewritten += expression.slice(i, end + 1); i = end + 1; continue;
+    }
+    names.lastIndex = i;
+    const name = names.exec(expression);
+    if (name) {
+      i += name[0].length;
+      rewritten += name[0] === '__proto__' && expression[i] === ':' && expression[i + 1] !== ':' ? alias : name[0];
+    } else rewritten += expression[i++];
+  }
+  return { expression: rewritten, namespaces: safeNamespaces };
+}
+
 function runXPath() {
   if (!guardReady()) return;
   if (!modeManager.isXpath) return;
 
-  consoleErrCount = 0;
-  updateConsoleErrBadge();
   document.body.classList.add('running');
 
   const input = document.getElementById('xpathInput');
@@ -413,6 +455,8 @@ function runXPath() {
   const colRight = document.getElementById('colRight');
   if (colRight?.classList.contains('collapsed')) {
     colRight.classList.remove('collapsed');
+    syncWorkspaceViewButtons();
+    void restorePaneLayout();
     setTimeout(() => { eds.xml?.layout(); eds.xslt?.layout(); eds.out?.layout(); }, 250);
   }
 
@@ -464,20 +508,15 @@ function runXPath() {
 
   try {
     const t0      = performance.now();
-    const NS = {
-      xs:   'http://www.w3.org/2001/XMLSchema',
-      fn:   'http://www.w3.org/2005/xpath-functions',
-      math: 'http://www.w3.org/2005/xpath-functions/math',
-      map:  'http://www.w3.org/2005/xpath-functions/map',
-      array:'http://www.w3.org/2005/xpath-functions/array',
-    };
+    const NS = getXPathNamespaces();
+    const prepared = prepareXPathForSaxon(expr, NS);
     const docNode = SaxonJS.XPath.evaluate('parse-xml($xml)', [], { params: { xml: xmlSrc } });
-    const raw     = SaxonJS.XPath.evaluate(expr, docNode, { namespaceContext: NS });
+    const raw     = SaxonJS.XPath.evaluate(prepared.expression, docNode, { namespaceContext: prepared.namespaces });
     const elapsed = (performance.now() - t0).toFixed(1);
     const items   = _xpathNormalise(raw);
 
     if (items.length === 0) {
-      clog(`ƒx  No matches  ·  ${elapsed}ms`, 'warn');
+      clog(`ƒx  No matches  ·  ${elapsed}ms`, 'info');
     } else {
       const nodeCount   = items.filter(x => x && typeof x === 'object' && x.nodeType === 1).length;
       const textCount   = items.filter(x => x && typeof x === 'object' && x.nodeType === 3).length;
@@ -544,13 +583,13 @@ function getXPathAtCursor(editor) {
 function _getXPathDomNodeAtOffset(xmlSrc, offset) {
   const parser = new DOMParser();
   const doc    = parser.parseFromString(xmlSrc, 'application/xml');
-  if (doc.querySelector('parsererror')) return null;
+  if (getXMLParseError(doc)) return null;
 
   const scanSrc = _blankInsensitive(xmlSrc);
 
   const tagRe = /<([\w:.-]+)(?=[\s>/])/g;
   let m;
-  const tagOccurrences = {};
+  const tagOccurrences = Object.create(null);
   let bestTag = null, bestOcc = 0, bestStart = -1;
 
   while ((m = tagRe.exec(scanSrc)) !== null) {
@@ -588,10 +627,6 @@ async function _showXPathResults(items, errorMsg, isError) {
   const body    = document.getElementById('xpathResultsBody');
   const countEl = document.getElementById('xpathMatchCount');
 
-  // Gen check before any DOM mutation — a clearXPathResults() call or a newer
-  // run increments _showXPathGen so we never corrupt the cleared/updated UI.
-  if (gen !== _showXPathGen) return;
-
   // Reveal real content (hides the empty-state overlay).
   bodyWrap?.classList.add('has-content');
   // Only minimise output section if visible (it's hidden in XPath mode).
@@ -610,6 +645,7 @@ async function _showXPathResults(items, errorMsg, isError) {
   };
 
   if (isError) {
+    renderedXPathItems = [];
     if (countEl) { countEl.textContent = 'Error'; countEl.className = 'xpath-match-count has-error'; }
     if (body) body.innerHTML = `<div class="xpath-error">${escHtml(errorMsg)}</div>`;
     _setHeaderCount('Error', 'has-error');
@@ -621,6 +657,7 @@ async function _showXPathResults(items, errorMsg, isError) {
   _setHeaderCount(`${n} match${n !== 1 ? 'es' : ''}`, n > 0 ? 'has-results' : '');
 
   if (n === 0) {
+    renderedXPathItems = [];
     if (body) body.innerHTML = '<div class="xpath-no-results">No matches found for this expression.</div>';
     return;
   }
@@ -649,6 +686,7 @@ async function _showXPathResults(items, errorMsg, isError) {
   }
 
   if (!body) return;
+  renderedXPathItems = serialized;
   body.innerHTML = serialized.map(({ type }, i) => {
     const typeLabel = type === 'node' ? 'Node' : type === 'text' ? 'Text' : 'Value';
     return `<div class="xpath-result-item">
@@ -660,6 +698,7 @@ async function _showXPathResults(items, errorMsg, isError) {
 }
 
 function clearXPathResults() {
+  renderedXPathItems = [];
   // Increment gen so any in-flight async _showXPathResults call aborts at
   // the gen check before writing to the DOM.
   _showXPathGen++;
@@ -722,7 +761,7 @@ function renderXPathHints(hints) {
 
   hints.forEach(hint => {
     // Each hint is "expression — description", split on em dash.
-    const dashIdx = hint.indexOf('—');
+    const dashIdx = hint.lastIndexOf('—');
     const expr = dashIdx >= 0 ? hint.slice(0, dashIdx).trim() : hint.trim();
     const desc = dashIdx >= 0 ? hint.slice(dashIdx + 1).trim() : '';
 
@@ -769,8 +808,8 @@ function copyXPathInput() {
 function copyXPathResults() {
   const body = document.getElementById('xpathResultsBody');
   if (!body) return;
-  const items = [...body.querySelectorAll('.xpath-result-content')];
-  const text  = items.map((el, i) => `[${i + 1}] ${el.textContent}`)
+  const items = renderedXPathItems;
+  const text  = items.map((item, i) => `[${i + 1}] ${item.text}`)
                      .join('\n' + '─'.repeat(40) + '\n');
   if (!text.trim()) return clog('XPath results are empty — nothing to copy', 'warn');
 
@@ -780,3 +819,97 @@ function copyXPathResults() {
     showCopyToast(`✓ Copied ${count} result${count !== 1 ? 's' : ''}`);
   });
 }
+
+// XPath namespace bindings and detection.
+const BUILTIN_XPATH_NAMESPACES = Object.freeze({
+  xs: 'http://www.w3.org/2001/XMLSchema', fn: 'http://www.w3.org/2005/xpath-functions',
+  math: 'http://www.w3.org/2005/xpath-functions/math', map: 'http://www.w3.org/2005/xpath-functions/map',
+  array: 'http://www.w3.org/2005/xpath-functions/array', xml: 'http://www.w3.org/XML/1998/namespace',
+});
+let namespaceRows = [];
+function renderXPathNamespaces() {
+  namespaceRows = Object.entries(sessionController.sourceMetadata.xpath.namespaces || {}).map(([prefix, uri]) => ({ prefix, uri }));
+  renderNamespaceRows();
+}
+function renderNamespaceRows() {
+  const container = document.getElementById('xpathNamespaceRows');
+  if (!container) return;
+  container.replaceChildren();
+  namespaceRows.forEach((row, index) => {
+    const el = document.createElement('div');
+    el.className = 'namespace-row';
+    ['prefix', 'uri'].forEach(field => {
+      const input = document.createElement('input');
+      input.value = row[field];
+      input.placeholder = field === 'prefix' ? 'Prefix' : 'Namespace URI';
+      input.setAttribute('aria-label', field === 'prefix' ? 'Namespace prefix' : 'Namespace URI');
+      input.oninput = () => { row[field] = input.value; commitNamespaceRows(); };
+      el.appendChild(input);
+    });
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove namespace');
+    remove.onclick = () => { namespaceRows.splice(index, 1); commitNamespaceRows(); renderNamespaceRows(); };
+    el.appendChild(remove);
+    container.appendChild(el);
+  });
+  document.getElementById('xpathNamespaceCount').textContent = namespaceRows.length;
+}
+function commitNamespaceRows() {
+  const namespaces = Object.create(null);
+  let error = '';
+  for (const row of namespaceRows) {
+    const prefix = row.prefix.trim(), uri = row.uri.trim();
+    if (!prefix && !uri) continue;
+    if (!isValidNCName(prefix) || !uri) { error = 'Enter a valid prefix and namespace URI for each row.'; break; }
+    if (prefix === 'xmlns' || (Object.hasOwn(BUILTIN_XPATH_NAMESPACES, prefix) && BUILTIN_XPATH_NAMESPACES[prefix] !== uri)) { error = 'Built-in namespace prefixes cannot be rebound.'; break; }
+    if (Object.hasOwn(namespaces, prefix)) { error = 'Duplicate prefix: ' + prefix; break; }
+    namespaces[prefix] = uri;
+  }
+  const el = document.getElementById('xpathNamespaceError');
+  el.textContent = error; el.hidden = !error;
+  if (error) return false;
+  sessionController.sourceMetadata.xpath.namespaces = { ...namespaces };
+  clearXPathResults();
+  scheduleSave();
+  return true;
+}
+function getXPathNamespaces() {
+  if (!commitNamespaceRows()) throw new Error(document.getElementById('xpathNamespaceError').textContent);
+  return { ...BUILTIN_XPATH_NAMESPACES, ...sessionController.sourceMetadata.xpath.namespaces };
+}
+function addXPathNamespace() {
+  namespaceRows.push({ prefix: '', uri: '' }); renderNamespaceRows();
+  document.getElementById('xpathNamespaceRows')?.lastElementChild?.querySelector('input')?.focus();
+}
+function detectXPathNamespaces() {
+  const doc = new DOMParser().parseFromString(eds.xml.getValue(), 'application/xml');
+  if (getXMLParseError(doc)) { showToast('Fix XML errors before detecting namespaces.', { tone: 'warning' }); return; }
+  const known = new Map(namespaceRows.filter(row => row.prefix.trim()).map(row => [row.prefix.trim(), row.uri.trim()]));
+  const bindings = new Map();
+  for (const element of doc.getElementsByTagName('*')) {
+    for (const attr of element.attributes) {
+      if (attr.name !== 'xmlns' && !attr.name.startsWith('xmlns:')) continue;
+      if (!attr.value) continue;
+      let prefix = attr.name === 'xmlns' ? 'ns' : attr.localName;
+      if (Object.hasOwn(BUILTIN_XPATH_NAMESPACES, prefix)) continue;
+      const original = prefix;
+      let suffix = 2;
+      while ((known.has(prefix) && known.get(prefix) !== attr.value) || (bindings.has(prefix) && bindings.get(prefix) !== attr.value)) prefix = original + suffix++;
+      if (!known.has(prefix)) bindings.set(prefix, attr.value);
+    }
+  }
+  namespaceRows = namespaceRows.filter(row => row.prefix.trim() || row.uri.trim());
+  namespaceRows.push(...[...bindings].map(([prefix, uri]) => ({ prefix, uri })));
+  commitNamespaceRows(); renderNamespaceRows();
+  document.getElementById('xpathNamespaces').open = true;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderXPathNamespaces();
+  const namespaces = document.getElementById('xpathNamespaces');
+  if (namespaces) namespaces.ontoggle = () => { if (namespaces.open && !namespaceRows.length) detectXPathNamespaces(); };
+});
+
+// Existing namespace Add control calls this API from its HTML handler.
+Object.assign(window, { addXPathNamespace });

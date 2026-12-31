@@ -7,6 +7,7 @@ Welcome! XSLTDebugX is an open-source browser-based XSLT 3.0 IDE maintained by t
 - [Code of Conduct](#code-of-conduct)
 - [Before You Start](#before-you-start)
 - [Development Setup](#development-setup)
+- [UI Review Tools](#ui-review-tools)
 - [PR Checklist](#pr-checklist)
 - [Code Style](#code-style)
 - [Commit Format](#commit-format)
@@ -47,6 +48,21 @@ npm run test:e2e:debug   # Debugger mode
 
 ---
 
+Local tests use half the available logical CPUs, capped at six workers. CI uses four. Override with `npm run test:e2e -- --workers=4` if other apps are using substantial memory.
+
+## UI Review Tools
+
+Start the app from the repository root with `npm run serve`, or use `npm run build` and `npm run preview` to review the production bundle. Install the Playwright Chromium browser once with `npx playwright install chromium`. These tools use isolated browser profiles.
+
+- `node scripts/capture-preview.mjs` captures the synthetic SAP purchase-order example to `.test-cache/preview.png`. Pass `screenshot.png` as an argument when intentionally updating the published screenshot.
+- Add `--cpi` for the complete CPI headers/properties example, `--xpath` for highlighted XPath matches, or `--examples` for the Examples library. For README images, use `node scripts/capture-preview.mjs docs/screenshots/hero-xslt-mode.png --cpi` and `node scripts/capture-preview.mjs docs/screenshots/xpath-mode.png --xpath`.
+- `node scripts/review-ui-styles.mjs baseline` records 56 editor and 20 dialog scenarios before a UI change.
+- After changing and rebuilding the app, run `node scripts/review-ui-styles.mjs compare`. It reports style/geometry differences and exits with a nonzero status when differences are found. Review `.test-cache/ui-review/differences.json`; intentional design changes require a new reviewed baseline.
+
+Set `BASE_URL` to review another app URL. Generated screenshots and comparison reports remain ignored. Static appearance checks disable decorative motion; use the browser workflow tests for interaction, execution, persistence, and motion behavior.
+
+---
+
 ## PR Checklist
 
 Before submitting:
@@ -65,7 +81,7 @@ Before submitting:
 - [ ] Manual browser test — no DevTools console errors
 - [ ] `npm run test:e2e` passes (Chromium — the only project enabled in `playwright.config.js` / CI)
 - [ ] Firefox manual smoke (optional) — Firefox/WebKit projects are commented out
-- [ ] IndexedDB workspace sessions persist after refresh; Quick Playground draft in localStorage as fallback
+- [ ] IndexedDB workspace sessions and independent Quick Playground drafts persist after refresh; legacy localStorage content remains untouched
 
 ---
 

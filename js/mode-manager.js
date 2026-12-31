@@ -9,8 +9,8 @@ class ModeManager {
     };
 
     this.columnStates = {
-      xslt: { centerCollapsed: false, rightCollapsed: false },
-      xpath: { centerCollapsed: true, rightCollapsed: false }
+      xslt: { leftCollapsed: false, centerCollapsed: false, rightCollapsed: false },
+      xpath: { leftCollapsed: false, centerCollapsed: true, rightCollapsed: false }
     };
   }
 
@@ -22,6 +22,7 @@ class ModeManager {
 
     if (this.mode === newMode) return true;
 
+    if (typeof cancelTransform === 'function') cancelTransform(true);
     const previousMode = this.mode;
     try {
       // Commit the outgoing mode before the mode flag changes. The save chain
@@ -35,7 +36,7 @@ class ModeManager {
       window.sessionController?._updateCurrentItemLabel();
       void window.sessionController?.syncCurrentPersistenceIndicator?.();
       if (typeof syncExplorerPaneLayout === 'function') {
-        syncExplorerPaneLayout(document.getElementById('workspaceExplorer')?.classList.contains('open'));
+        syncExplorerPaneLayout();
       }
       if (typeof restorePaneLayout === 'function') void restorePaneLayout();
       this.layout();
@@ -111,9 +112,11 @@ class ModeManager {
   }
 
   saveColumnState() {
+    const colLeft = document.getElementById('colLeft');
     const colCenter = document.getElementById('colCenter');
     const colRight = document.getElementById('colRight');
     const state = this.columnStates[this.mode.toLowerCase()];
+    if (colLeft) state.leftCollapsed = colLeft.classList.contains('collapsed');
     if (colCenter) state.centerCollapsed = colCenter.classList.contains('collapsed');
     if (colRight) state.rightCollapsed = colRight.classList.contains('collapsed');
   }
@@ -123,17 +126,13 @@ class ModeManager {
     if (!colCenter) return;
 
     const state = this.columnStates[this.mode.toLowerCase()];
+    document.getElementById('colLeft')?.classList.toggle('collapsed', Boolean(state.leftCollapsed));
     if (state.centerCollapsed) colCenter.classList.add('collapsed');
     else colCenter.classList.remove('collapsed');
 
     const colRight = document.getElementById('colRight');
     if (colRight) {
-      if (this.isXpath) {
-        // XPath always needs colRight visible for results; save XSLT state first (done in saveColumnState above).
-        colRight.classList.remove('collapsed');
-      } else {
-        colRight.classList.toggle('collapsed', Boolean(state.rightCollapsed));
-      }
+      colRight.classList.toggle('collapsed', Boolean(state.rightCollapsed));
     }
   }
 
@@ -184,6 +183,17 @@ class ModeManager {
       shareBtn.title = this.isXpath ? 'Sharing is only available in XSLT mode' : '';
     }
     if (runtimeStatus) runtimeStatus.hidden = this.isXpath;
+    const toolbarRuntime = document.getElementById('runtimeProfileSwitcher');
+    if (toolbarRuntime) {
+      toolbarRuntime.hidden = false;
+      toolbarRuntime.setAttribute('aria-disabled', String(this.isXpath));
+      toolbarRuntime.title = this.isXpath ? 'Runtime profiles apply to XSLT; XPath uses Saxon-JS directly.' : 'Choose the XSLT runtime profile';
+      toolbarRuntime.querySelectorAll('button').forEach(button => {
+        button.disabled = this.isXpath;
+        button.title = this.isXpath ? toolbarRuntime.title
+          : button.dataset.runtimeProfile === 'cpi' ? 'SAP Integration Suite · Cloud Integration simulation' : 'Standard XSLT runtime';
+      });
+    }
 
     const bar = document.getElementById('xpathBar');
     if (bar) bar.style.display = this.isXpath ? '' : 'none';

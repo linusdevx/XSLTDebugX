@@ -54,6 +54,7 @@ function _resetOutputPane(lang, defaultName) {
   eds.out.updateOptions({ readOnly: true });
   // Editorial direction B: re-show the empty-state hint after a clear.
   document.getElementById('outEdWrap')?.classList.remove('has-content');
+  if (typeof resetOutputRunState === 'function') resetOutputRunState();
 }
 
 // Backdrop click-to-close factory shared by three modals.
@@ -93,6 +94,7 @@ function _layoutAfterTransition(el, fallbackMs = 400) {
     eds.xslt?.layout();
     eds.out?.layout();
   };
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { relayout(); return; }
   if (!el) { setTimeout(relayout, fallbackMs); return; }
   let done = false;
   const fire = () => {
@@ -131,6 +133,10 @@ function _getConsoleEls() {
 function clog(msg, type = 'info') {
   const { body, search } = _getConsoleEls();
   if (!body) return; // DOM not ready — drop message
+  msg = String(msg);
+  // Keep the user's place while reading older messages. A minimized console
+  // follows new messages so an automatically revealed error is immediately visible.
+  const followLatest = consoleState === 'minimized' || body.scrollHeight - body.clientHeight - body.scrollTop <= 24;
   const line = document.createElement('div');
   line.className = `log-line ${type}`;
   line.dataset.type = type;
@@ -138,6 +144,22 @@ function clog(msg, type = 'info') {
   const _LOG_ICON = { error: 'x-circle', warn: 'alert-triangle', success: 'check-circle', info: 'info' };
   const iconName = _LOG_ICON[type] || 'info';
   line.innerHTML = `<span class="ts">${ts}</span><i data-lucide="${iconName}" width="11" height="11" class="log-type-icon"></i><span class="msg">${escHtml(msg)}</span>`;
+  const location = msg.match(/(?:at |on )?line (\d+)/i);
+  if (type === 'error' && location) {
+    const jump = document.createElement('button');
+    jump.className = 'console-jump';
+    jump.textContent = 'Go to line ' + location[1];
+    jump.onclick = () => {
+      const editor = /XML error/i.test(msg) || modeManager.isXpath ? eds.xml : eds.xslt;
+      if (!editor) return;
+      setWorkspaceView('edit');
+      if (window.innerWidth <= 767) focusMobilePane(editor === eds.xslt ? 'colCenter' : 'colLeft');
+      editor.revealLineInCenter(Number(location[1]));
+      editor.setPosition({ lineNumber: Number(location[1]), column: 1 });
+      editor.focus();
+    };
+    line.appendChild(jump);
+  }
   if (typeof lucide !== 'undefined') lucide.createIcons({ root: line });
   const term = search?.value.trim().toLowerCase() ?? '';
   const typeFilter = consoleFilter || 'all';
@@ -153,7 +175,6 @@ function clog(msg, type = 'info') {
     if (t === 'error') consoleErrCount = Math.max(0, consoleErrCount - 1);
     body.removeChild(evicted);
   }
-  body.scrollTop = body.scrollHeight;
   if (type === 'error') {
     consoleErrCount++;
     // Auto-restore minimised console so errors aren't silently hidden.
@@ -161,6 +182,7 @@ function clog(msg, type = 'info') {
   } else if (type === 'warn') {
     if (consoleState === 'minimized') setConsoleState('normal');
   }
+  if (followLatest) body.scrollTop = body.scrollHeight;
   if (consoleErrCount !== errCountBefore) updateConsoleErrBadge();
 }
 
@@ -201,7 +223,10 @@ function _withSuppress(flags, fn) {
 function scheduleSave() {
   if (_suppress.save) { _suppress.save = false; return; }
   clearTimeout(_saveTimer);
-  setSaveIndicator('saving');
+  // Don't flash "Saving…" for a temporary (unsaved) mode — saveQuickDrafts skips
+  // the write and would only correct the indicator back to "temporary" 800ms later.
+  const activeType = window.modeManager?.isXpath ? 'xpath' : 'xslt';
+  if (!window.sessionController?.temporaryModes?.has(activeType)) setSaveIndicator('saving');
   _saveTimer = setTimeout(saveState, 800);
 }
 
@@ -294,6 +319,9 @@ function _resetXsltMode() {
 }
 
 function clearSavedState() {
+  cancelTransform(true);
+  const type = modeManager.isXpath ? 'xpath' : 'xslt';
+  const before = sessionController.serializeDrafts()[type].source;
   if (typeof _xpathHistory !== 'undefined') _xpathHistory.length = 0;
   if (typeof _xpathHistoryCursor !== 'undefined') _xpathHistoryCursor = -1;
   void workspaceStore?.setSetting('xpathHistory', []).catch(error => logError('Could not clear XPath history', error));
@@ -306,6 +334,7 @@ function clearSavedState() {
     _resetXsltMode();
   }
   void sessionController?.clearCurrentDraft().catch(error => { logError('Could not clear current draft', error); setSaveIndicator('failed', error); });
+  offerSessionUndo(before);
 }
 
 // Truthful local persistence state in the status bar.
@@ -319,7 +348,8 @@ function setSaveIndicator(state, error = null) {
   ind.classList.remove('saving', 'saved', 'failed', 'temporary', 'conflict');
   if (action) action.hidden = true;
   if (state === 'idle') {
-    ind.style.opacity = '0';
+    ind.style.opacity = '1';
+    if (text) text.textContent = 'Local playground';
     return;
   }
   ind.classList.add(state);
@@ -349,9 +379,7 @@ function setSaveIndicator(state, error = null) {
     action.hidden = !['failed', 'conflict', 'temporary'].includes(state);
     action.textContent = state === 'conflict' ? 'Resolve' : state === 'temporary' ? 'Save…' : 'Retry';
   }
-  if (state === 'saved') {
-    _savedFadeTimer = setTimeout(() => { ind.style.opacity = '0'; }, 2000);
-  }
+
 }
 
 function handleSaveIndicatorAction(event) {

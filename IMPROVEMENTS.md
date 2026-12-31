@@ -1,5 +1,25 @@
 # XSLTDebugX improvement backlog
 
+## Workspace UI revamp — feature/ui-revamp
+
+- Consolidated the temporary stylesheet and mixed UI helper module into canonical component styles and existing JavaScript owners. Removed obsolete rules, unused helpers, the hidden mobile-title mirror, and stale build/documentation references. CSS source size decreased from 148,449 to 108,830 bytes; the production stylesheet decreased from about 98 KB to 87 KB. Cleanup validation passed 80 workflow checks, five final control rechecks, and 56 editor plus 20 dialog appearance comparisons with no computed-style/layout differences.
+- Completed a grouped audit of all 22 application JavaScript files. Fixed editor/mode data loss, whitespace/namespace/precision changes, delayed file and backup reads, conflict recovery, Clear/save races, folder-depth limits, nested keyboard controls, and console consistency. The full integration suite ran 263 checks; seven failing checks were corrected, and all 78 final affected-workflow checks pass without skips/retries. Evidence is in [`docs/FEATURE_VERIFICATION.md`](docs/FEATURE_VERIFICATION.md) and [`docs/JAVASCRIPT_REVIEW.md`](docs/JAVASCRIPT_REVIEW.md).
+- Expanded the catalog to 66 examples and verified all 225 XPath hints, including an adapted SAP XSLT 2.0 purchase-order mapping and three generic integration patterns selected after reviewing 53 personal-project stylesheets. CPI string parameters, special names, executable-call parsing and output capture have direct regressions. See [`docs/CPI_EXAMPLES_REVIEW.md`](docs/CPI_EXAMPLES_REVIEW.md).
+- Added a visible usage guide, accurate metadata, preview noindex rules, ordered deferred loading and fingerprinted engine/worker assets with safe Cloudflare caching. Restored footer build date/hash without the product version and made narrow-pane toolbar actions visible in aligned rows.
+- Brightened the light theme with white Explorer/console surfaces, white-to-pale-blue pane headers, and a lighter workspace while retaining the preferred SAP-blue gradient header/footer.
+- Rebuilt the shell as one grouped command row with compact monospace labels. Explorer, session identity, and Save sit after a logo separator; language, runtime, layouts, document actions, and utilities use consistent controls.
+- Retained SAP-blue gradients, white light-theme editor canvases, green/blue/amber pane accents, a distinct status bar, and reachable controls on phones.
+- Explorer resizing preserves selected panes. Manual resizing or collapse unselects layout presets; selecting a preset restores default visibility and sizes.
+- Output shows a compact completion state and rounded duration, stale-input warnings, and failure/cancellation status while preserving the previous successful result.
+- XML Clear affects only the active mode. Pane clears use Monaco's undo stack and expose an Undo toast; session reset also offers guarded Undo recovery.
+- XPath namespace bindings can be detected from XML, edited, validated, and saved with queries, case files, and workspace backups.
+- Header/property rows show duplicate-name warnings and explain precedence. Console errors provide a jump-to-line action; panel search is available on demand.
+- Added example difficulty and output-type summaries, visible Save as, explicit XPath sharing guidance, and single-case JSON export/import as new sessions.
+- XSLT executes in a local cancellable worker using the bundled Saxon-JS engine and xmldom; CPI capture and streamed xsl:message are preserved. Runaway execution stops after a configurable limit (60 seconds by default).
+- Settings includes saved editor text sizes and execution time limits; Help and About explain the current tools and local workspace behavior. Editor toolbars use consistent Copy/Wrap/Open/Download groups with Clear separated. SAP Blue 7 anchors the preferred gradient shell; neutral editor surfaces stay distinct. Editor panes use a single narrow resize gutter.
+- Production packaging includes the worker, the canonical UI stylesheet, and the XML DOM dependency license. Main and the deployed dev branch are not modified by this branch.
+- Validation: production and dev-preview builds, JavaScript syntax and whitespace checks pass. The final 78-test regression run passes after the 263-case full integration audit and corrections. Desktop/phone screenshots cover both themes; source content remains local.
+
 This file is the handoff for future implementation work. The local-first workspace upgrade is complete; its design decisions and detailed acceptance checklist live in [`docs/upgrade-review/IMPLEMENTATION_CHECKLIST.md`](docs/upgrade-review/IMPLEMENTATION_CHECKLIST.md).
 
 ## Working rules
@@ -388,3 +408,21 @@ This file is the handoff for future implementation work. The local-first workspa
 
 - Reviewed editor syntax, XML/XSLT tokens, console levels, filters, timestamps, and supporting labels in dark and light themes.
 - Increased dark-theme secondary contrast, made inactive console filters recognizable, strengthened light-theme warning contrast, and improved Monaco line-number readability in both themes.
+
+## Pane collapse and expansion follow-up
+
+- Saved widths are normalized across expanded panes using actual workspace space after Explorer, collapsed tabs, and gutters are accounted for.
+- Resize gutters are hidden when either adjacent pane is collapsed.
+- Widths refresh after Explorer/window size changes and automatic Output reveal. Desktop custom widths are cleared on phones.
+- Resizing visible panes preserves weights for hidden panes, and Input collapse state is independent between XSLT and XPath.
+- Double-click and Settings resets invalidate pending resize writes, and layout restoration does not interrupt active pane resizing.
+- Dedicated regression coverage exercises focus views, individual collapse/expand, automatic reveal, stored widths, mode isolation, and phone transitions.
+
+- Validation: all 13 pane-collapse, saved-width, responsive, and double-click reset checks pass; the 13 mode-switching checks also passed during this fix. Production build and whitespace checks pass.
+
+## Footer save feedback
+
+- Moved local save feedback beside Ready, gave it high-contrast text and a state-colored dot, and protected it from narrow-screen footer overflow.
+- Removed the visible product version from the footer and About while retaining hidden build metadata for About and backups.
+- Added a regression check for full save-label visibility in both themes at desktop, intermediate, and phone widths.
+- Validation: production build, whitespace checks, and all three save-state/persistence regression checks pass.

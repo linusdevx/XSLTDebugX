@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>XSLT, XPath &amp; SAP CPI Testing Guide – XSLTDebugX</title>
+  <meta name="description" content="Learn to run XSLT 3.0, query XML with XPath 3.1, simulate SAP CPI headers and properties, and save your work in XSLTDebugX.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0070f2">
+  <link rel="canonical" href="https://xsltdebugx.pages.dev/guide.html">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="XSLT, XPath &amp; SAP CPI Testing Guide – XSLTDebugX">
+  <meta property="og:description" content="A practical guide to browser-local XSLT and XPath testing, CPI simulation, saved workspaces, and backups.">
+  <meta property="og:url" content="https://xsltdebugx.pages.dev/guide.html">
+  <meta property="og:image" content="https://xsltdebugx.pages.dev/og-image.png">
+  <meta property="og:image:alt" content="The XSLTDebugX XML, XSLT and output workspace">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root{color-scheme:light;--blue:#0070f2;--ink:#0f172a}*{box-sizing:border-box}body{margin:0;background:#f4f8ff;color:var(--ink);font:16px/1.7 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:linear-gradient(110deg,#e7f0ff,#cfe2fa);border-bottom:1px solid #cbd6e5}nav,main,footer{max-width:920px;margin:auto;padding:24px}nav{display:flex;align-items:center;justify-content:space-between;gap:16px}a{color:#0057bd;text-underline-offset:3px}.brand{font-weight:750;text-decoration:none;font-size:20px}.launch{display:inline-block;background:linear-gradient(110deg,#005abd,#0070f2);color:white;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:650}main{background:white;border:1px solid #dce6f3;border-radius:14px;margin:28px auto;padding:32px}h1{font-size:clamp(28px,4vw,40px);line-height:1.2;letter-spacing:-.8px}h2{font-size:23px;line-height:1.35;margin-top:36px}h3{font-size:17px;margin-bottom:6px}p{margin:12px 0}li{margin:8px 0}code{background:#edf3fc;padding:2px 5px;border-radius:4px;font-size:.92em}pre{overflow:auto;background:#f7faff;border:1px solid #dce6f3;border-radius:8px;padding:18px;font:14px/1.6 ui-monospace,Consolas,monospace}pre code{background:transparent;padding:0}.lead{font-size:18px;color:#475569}.contents{display:flex;flex-wrap:wrap;gap:8px 18px;padding:16px 0;border-bottom:1px solid #dce6f3}footer{color:#475569;font-size:14px}a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}@media(max-width:960px){main{margin:16px;border-radius:10px;padding:24px}}@media(max-width:480px){nav{padding:16px}.launch{padding:8px 12px;font-size:14px}main{margin:10px;padding:20px}}
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "XSLT, XPath and SAP CPI testing with XSLTDebugX",
+    "description": "A practical guide to XSLT 3.0, XPath 3.1, SAP Cloud Integration simulation, and browser-local workspaces.",
+    "url": "https://xsltdebugx.pages.dev/guide.html",
+    "dateModified": "2026-12-31",
+    "author": {"@type": "Person", "name": "Sunil Pharswan", "url": "https://www.linkedin.com/in/sunilph/"},
+    "about": [{"@type": "Thing", "name": "XSLT 3.0"}, {"@type": "Thing", "name": "XPath 3.1"}, {"@type": "Thing", "name": "SAP Cloud Integration"}],
+    "inLanguage": "en"
+  }
+  </script>
+</head>
+<body>
+  <header><nav aria-label="Site"><a class="brand" href="/">XSLTDebugX</a><a class="launch" href="/">Open workspace →</a></nav></header>
+  <main>
+    <h1>Test XSLT, XPath and CPI mappings in your browser</h1>
+    <p class="lead">XSLTDebugX is a free XSLT 3.0 editor and XPath 3.1 evaluator powered by Saxon-JS 2. Write a mapping, inspect the result, and keep your cases in a local workspace.</p>
+    <nav class="contents" aria-label="On this page"><a href="#xslt">Run XSLT</a><a href="#xpath">Query XML</a><a href="#cpi">Simulate CPI</a><a href="#workspace">Save and restore</a><a href="#questions">Common questions</a></nav>
+    <section id="xslt">
+      <h2>Run an XSLT 3.0 transformation</h2>
+      <ol><li>Select <strong>XSLT</strong>. Choose <strong>Standard</strong> for an XML-only workflow or <strong>SAP IS</strong> (SAP Integration Suite · Cloud Integration simulation) for CPI inputs.</li><li>Paste or open your XML in <strong>Input</strong> and your stylesheet in <strong>Transform</strong>. You can also choose a built-in case from <strong>Examples</strong>.</li><li>Press <strong>Run XSLT</strong> or <strong>Ctrl+Enter</strong> (<strong>Cmd+Enter</strong> on Mac). Inspect <strong>Output</strong> and the <strong>Console</strong>.</li><li>Edit and run again. The result is marked stale when inputs change. A failed run preserves the previous successful result and explains its status.</li></ol>
+      <p>For example, this stylesheet copies the source document:</p>
+      <pre><code>&lt;xsl:stylesheet version="3.0"
+  xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="xml" indent="yes"/&gt;
+  &lt;xsl:mode on-no-match="shallow-copy"/&gt;
+&lt;/xsl:stylesheet&gt;</code></pre>
+      <p>Format, copy, wrap, open, download and clear controls sit in the editor toolbars. Clear offers Undo. Output downloads use the detected XML, JSON or text format. Long transforms run in a separate worker; use <strong>Cancel</strong> or change the execution limit in <strong>Settings</strong>.</p>
+    </section>
+    <section id="xpath">
+      <h2>Evaluate XPath 3.1 against XML</h2>
+      <p>Select <strong>XPath</strong>, enter XML in the source editor, and type an expression such as <code>//Order[Total &gt; 1000]</code> or <code>count(//Order)</code>. Press Enter in the query field or click <strong>Run XPath</strong>. Node results are highlighted in the source.</p>
+      <p>For namespaced XML, open <strong>Namespaces</strong> and detect bindings from the document or define them yourself. A document with a default namespace needs an explicit query prefix: bind <code>ns</code> to its namespace URI and use <code>//ns:Order</code>. Use ↑ and ↓ to browse expression history. Right-click an XML element to copy its exact or general XPath without replacing your query.</p>
+    </section>
+    <section id="cpi">
+      <h2>Simulate SAP Cloud Integration mappings</h2>
+      <p>The <strong>SAP IS</strong> runtime adds input and output Headers and Properties panels. Input names bind to top-level <code>xsl:param</code> declarations. If a header and property share a name, the property takes precedence.</p>
+      <p>The simulation supports <code>cpi:setHeader($exchange, 'Name', value)</code> and <code>cpi:setProperty($exchange, 'Name', value)</code> in the <code>http://sap.com/it/</code> namespace. Include <code>&lt;xsl:param name="exchange"/&gt;</code>; the simulated exchange is supplied automatically. Computed values appear in the output panels. Read input values through stylesheet parameters; <code>cpi:getHeader</code> and <code>cpi:getProperty</code> are not supported extension functions.</p>
+      <p>Use the <strong>SAP CPI Patterns</strong> examples to inspect parameter binding, dynamic header/property values and <code>xsl:message</code> tracing. Preflight validation explains unsupported functions and invalid signatures before execution.</p>
+      <p>The purchase-order example adapts SAP's header/property mapping pattern. Input parameters are strings; convert numeric values explicitly with <code>xs:decimal($quantity)</code> before arithmetic. The library also includes generic OData batch lookups, changed-field PATCH requests and exception reports.</p>
+      <p>This is a mapping simulation, not an SAP tenant or an iFlow runtime. It does not emulate adapters, routing steps or every SAP engine behavior. Verify a completed mapping in your target integration environment.</p>
+    </section>
+    <section id="workspace">
+      <h2>Save, restore and back up your work</h2>
+      <p>Quick Playground autosaves drafts independently for XSLT and XPath. Use <strong>Save as…</strong> or Ctrl+S to create a named item. Explorer lets you search, rename, favorite, duplicate, move and organize saved cases in folders. Deleted items go to Trash and can be restored.</p>
+      <p>Workspace data is stored in IndexedDB in the current browser profile. It does not automatically sync across devices, and clearing site data removes it. In <strong>Settings</strong>, export a workspace ZIP backup or a single case JSON file. Imports create new copies rather than replacing existing saved items.</p>
+      <p>XSLT sharing puts the case data inside a URL. Recipients can preview it, open it temporarily or save a copy. Anyone with that link can read its contents, so share only suitable sample data. XPath queries use case export instead.</p>
+    </section>
+    <section id="questions">
+      <h2>Common questions</h2>
+      <h3>Are transformations sent to a server?</h3><p>XSLT and XPath execute locally in the browser. XSLTDebugX does not upload editor contents to a transformation service. Stylesheets that explicitly request external resources may make network requests, and shared links contain the source data you include.</p>
+      <h3>Does the app work offline?</h3><p>Execution is local once the editor and its dependencies have loaded. Some page assets load from CDNs, so the first load needs a connection and a later offline reload is not guaranteed.</p>
+      <h3>Which language versions are supported?</h3><p>The app targets XSLT 3.0 and XPath 3.1 with Saxon-JS 2. Browser execution and CPI simulation can differ from a deployed SAP runtime; test mappings in the runtime where they will be used.</p>
+      <h3>Is installation or an account required?</h3><p>No. Open the app in a modern browser with JavaScript enabled. It is free and open source under the AGPL-3.0 license.</p>
+      <h3>What if the editor does not load?</h3><p>Check your connection and whether your network permits the editor CDN, then reload. Your saved workspace remains in the current browser profile. Avoid clearing site data unless you have exported a backup.</p>
+    </section>
+    <p><a class="launch" href="/">Start testing in XSLTDebugX →</a></p>
+  </main>
+  <footer>Independent open-source tool. Not affiliated with SAP SE. <a href="https://github.com/linusdevx/XSLTDebugX">Source on GitHub</a> · <a href="https://www.gnu.org/licenses/agpl-3.0.html">License</a></footer>
+</body>
+</html>
